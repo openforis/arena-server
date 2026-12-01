@@ -132,3 +132,30 @@ describe('ProcessEnv secrets', () => {
     expect(ProcessEnv.user2FASecret).toBe('user-2fa-secret')
   })
 })
+
+describe('ProcessEnv login rate limit', () => {
+  const withoutLoginRateLimitVars = (): NodeJS.ProcessEnv =>
+    Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('RATE_LIMIT_LOGIN_')))
+
+  test('is enabled by default', () => {
+    const ProcessEnv = buildProcessEnv(withoutLoginRateLimitVars())
+
+    expect(ProcessEnv.loginRateLimitEnabled).toBe(true)
+    expect(ProcessEnv.loginRateLimitMaxFailedAttemptsPerAccount).toBe(10)
+  })
+
+  test('reads the RATE_LIMIT_LOGIN_* vars', () => {
+    const ProcessEnv = buildProcessEnv({
+      ...withoutLoginRateLimitVars(),
+      RATE_LIMIT_LOGIN_ENABLED: 'false',
+      RATE_LIMIT_LOGIN_WINDOW_MS: '1000',
+      RATE_LIMIT_LOGIN_MAX_FAILED_ATTEMPTS_PER_IP: '7',
+      RATE_LIMIT_LOGIN_MAX_FAILED_ATTEMPTS_PER_ACCOUNT: '3',
+    })
+
+    expect(ProcessEnv.loginRateLimitEnabled).toBe(false)
+    expect(ProcessEnv.loginRateLimitWindowMs).toBe(1000)
+    expect(ProcessEnv.loginRateLimitMaxFailedAttemptsPerIp).toBe(7)
+    expect(ProcessEnv.loginRateLimitMaxFailedAttemptsPerAccount).toBe(3)
+  })
+})
