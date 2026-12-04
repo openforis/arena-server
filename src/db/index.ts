@@ -27,6 +27,7 @@ export {
   TableRecordSocketAssociation,
   TableSurvey,
   TableUser,
+  TableUserActivity,
   TableUserTempAuthToken,
   TableUserRefreshToken,
   TableUserResetPassword,

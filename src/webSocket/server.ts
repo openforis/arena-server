@@ -11,6 +11,7 @@ import {
 import { ClusterBus, ClusterEvent, runWithClusterLock } from '../clusterBus'
 import { ConnectedSocketRepository } from '../repository'
 import { isAccessTokenPayload } from '../service/userAuthToken'
+import { recordUserActivity, UserActivityType } from '../service/userActivity'
 import { Logger } from '../log'
 import { ArenaApp } from '../server'
 import { WebSocketEvent } from './event'
@@ -81,6 +82,13 @@ export class WebSocketServer {
       socket.data.userUuid = userUuid
 
       this.addSocket(userUuid, socket)
+
+      void recordUserActivity({
+        userUuid,
+        type: UserActivityType.connection,
+        appInfo: socket.handshake.auth?.appInfo,
+        userAgent: socket.handshake.headers['user-agent'],
+      })
 
       socket.on(WebSocketEvent.disconnect, () => {
         WebSocketServer.logger.debug(`socket disconnected (${socketDetails})`)

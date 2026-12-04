@@ -23,6 +23,7 @@ export {
   TableRecord,
   TableSurvey,
   TableUser,
+  TableUserActivity,
   TableUserResetPassword,
   TableAuthGroup,
   TableAuthGroupUser,
@@ -53,6 +54,8 @@ export {
   JobRepository,
   NodeDefRepository,
   RecordSocketAssociationRepository,
+  UserActivityRepository,
+  UserActivityType,
 } from './repository'
 export type { JobRow } from './repository'
 
