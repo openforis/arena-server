@@ -5,14 +5,12 @@ declare global {
   var api: ApiTest
 }
 
-// the sign-in is recorded after the response is sent
-const fetchSignInsUntilNotEmpty = async (): Promise<any[]> => {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const { body } = await globalThis.api.get(ApiEndpoint.account.signIns()).expect(200)
-    if (body.list.length > 0) return body.list
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  return []
+// the sign-in is recorded after the response is sent: retried until it is there
+const fetchSignInsUntilNotEmpty = async (attemptsLeft = 20): Promise<any[]> => {
+  const { body } = await globalThis.api.get(ApiEndpoint.account.signIns()).expect(200)
+  if (body.list.length > 0 || attemptsLeft <= 1) return body.list
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  return fetchSignInsUntilNotEmpty(attemptsLeft - 1)
 }
 
 const accountApiTests = (): void =>
