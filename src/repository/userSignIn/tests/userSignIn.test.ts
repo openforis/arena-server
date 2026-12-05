@@ -37,19 +37,20 @@ describe('User sign-ins and sessions', () => {
     await DB.$pool.end()
   })
 
-  test('a sign-in is recorded with provider, app, IP address and user agent', async () => {
+  test('a sign-in is recorded with provider, app, IP address, its country and user agent', async () => {
     await recordUserSignIn({
       userUuid,
       authProvider: 'google',
       appInfo: { ...mobileAppInfo, extra: 'ignored' } as any,
-      ipAddress: '203.0.113.7',
+      ipAddress: '8.8.8.8',
       userAgent: 'okhttp/4.12',
     })
 
     const [signIn] = await fetchUserSignIns({ userUuid })
     expect(signIn.authProvider).toBe('google')
     expect(signIn.appInfo).toEqual(mobileAppInfo)
-    expect(signIn.ipAddress).toBe('203.0.113.7')
+    expect(signIn.ipAddress).toBe('8.8.8.8')
+    expect(signIn.country).toMatch(/^[A-Z]{2}$/)
     expect(signIn.userAgent).toBe('okhttp/4.12')
     expect(signIn.dateCreated).toBeInstanceOf(Date)
   })
@@ -61,6 +62,7 @@ describe('User sign-ins and sessions', () => {
     expect(signIn.authProvider).toBeNull()
     expect(signIn.appInfo).toBeNull()
     expect(signIn.ipAddress).toBeNull()
+    expect(signIn.country).toBeNull()
     expect(signIn.userAgent).toBeNull()
   })
 
@@ -84,7 +86,7 @@ describe('User sign-ins and sessions', () => {
   })
 
   test('sessions are the valid refresh tokens, with app and IP address', async () => {
-    const props = { appInfo: mobileAppInfo, ipAddress: '198.51.100.4', userAgent: 'okhttp/4.12' }
+    const props = { appInfo: mobileAppInfo, ipAddress: '2001:4860:4860::8888', userAgent: 'okhttp/4.12' }
     const { refreshToken: revokedToken } = await UserAuthTokenServiceServer.createUserAuthTokens({ userUuid, props })
     await UserAuthTokenServiceServer.revoke({ tokenUuid: revokedToken.uuid })
     const { refreshToken } = await UserAuthTokenServiceServer.createUserAuthTokens({ userUuid, props })
@@ -94,7 +96,8 @@ describe('User sign-ins and sessions', () => {
     const [session] = sessions
     expect(session.uuid).toBe(refreshToken.uuid)
     expect(session.appInfo).toEqual(mobileAppInfo)
-    expect(session.ipAddress).toBe('198.51.100.4')
+    expect(session.ipAddress).toBe('2001:4860:4860::8888')
+    expect(session.country).toMatch(/^[A-Z]{2}$/)
     expect(session.userAgent).toBe('okhttp/4.12')
     expect(session.expiresAt.getTime()).toBeGreaterThan(Date.now())
   })

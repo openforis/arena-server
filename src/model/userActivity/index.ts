@@ -8,6 +8,8 @@ export type UserSignIn = {
   authProvider: string | null
   appInfo: ArenaAppInfo | null
   ipAddress: string | null
+  // ISO 3166-1 alpha-2 code of the country of the IP address
+  country: string | null
   userAgent: string | null
 }
 
@@ -19,5 +21,7 @@ export type UserSession = {
   expiresAt: Date
   appInfo: ArenaAppInfo | null
   ipAddress: string | null
+  // ISO 3166-1 alpha-2 code of the country of the IP address
+  country: string | null
   userAgent: string | null
 }

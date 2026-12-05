@@ -23,6 +23,7 @@ export const fetchByUserUuid = (
       authProvider: row.auth_provider,
       appInfo: row.app_info,
       ipAddress: row.ip_address,
+      country: row.country,
       userAgent: row.user_agent,
     })
   )

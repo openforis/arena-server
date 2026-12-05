@@ -1,6 +1,7 @@
 import { ArenaAppInfo, ArenaAppPlatform } from '@openforis/arena-core'
 
 import { Logger } from '../../log'
+import { lookupCountry } from '../geoIp'
 import { UserSession, UserSignIn } from '../../model'
 import {
   UserActivityRepository,
@@ -76,11 +77,13 @@ export const recordUserSignIn = async (params: {
 }): Promise<void> => {
   const { userUuid, authProvider, appInfo, ipAddress, userAgent } = params
   try {
+    const ipAddressSanitized = sanitizeOrNull(ipAddress, maxValueLength)
     await UserSignInRepository.insert({
       userUuid,
       authProvider: sanitizeOrNull(authProvider, maxValueLength),
       appInfo: sanitizeAppInfo(appInfo),
-      ipAddress: sanitizeOrNull(ipAddress, maxValueLength),
+      ipAddress: ipAddressSanitized,
+      country: await lookupCountry(ipAddressSanitized),
       userAgent: sanitizeOrNull(userAgent, maxUserAgentLength),
     })
   } catch (error) {
@@ -104,14 +107,20 @@ export const fetchUserSignIns = ({
  */
 export const fetchUserSessions = async ({ userUuid }: { userUuid: string }): Promise<UserSession[]> => {
   const refreshTokens = await UserRefreshTokenRepository.fetchActiveByUserUuid(userUuid)
-  return refreshTokens.map(({ uuid, dateCreated, expiresAt, props }) => ({
-    uuid,
-    lastActivityAt: dateCreated,
-    expiresAt,
-    appInfo: sanitizeAppInfo(props?.appInfo),
-    ipAddress: props?.ipAddress ?? null,
-    userAgent: props?.userAgent || null,
-  }))
+  return Promise.all(
+    refreshTokens.map(async ({ uuid, dateCreated, expiresAt, props }) => {
+      const ipAddress = props?.ipAddress || null
+      return {
+        uuid,
+        lastActivityAt: dateCreated,
+        expiresAt,
+        appInfo: sanitizeAppInfo(props?.appInfo),
+        ipAddress,
+        country: await lookupCountry(ipAddress),
+        userAgent: props?.userAgent || null,
+      }
+    })
+  )
 }
 
 /**

@@ -2,30 +2,30 @@ import { generateSync } from 'otplib'
 
 import { DB } from '../../../db'
 import { DBMigrator } from '../../../db/dbMigrator'
-import { insertTestUser } from '../../../api/tests/utils/insertTestUser'
-import { mockUser } from '../../../api/tests/mock/user'
 import { User2FADeviceRepository } from '../../../repository'
+import { deleteTestUser, insertTestUser } from '../../../repository/connectedSocket/tests/testUtils'
 import { User2FAServiceServer } from '../user2FAService'
 
 describe('User2FAService.verifyLogin', () => {
+  // own user: 2FA enabled on the user of the API tests (running in parallel) would make their logins fail
   let userUuid: string
+  let userEmail: string
   let secret: string
   let backupCodes: string[]
 
   beforeAll(async () => {
     await DBMigrator.migrateSchema()
-    await insertTestUser()
-    userUuid = await DB.one('SELECT uuid FROM "user" WHERE email = $1', [mockUser.email], (row) => row.uuid)
-    await User2FAServiceServer.disableAll({ userUuid })
+    userUuid = await insertTestUser()
+    userEmail = await DB.one('SELECT email FROM "user" WHERE uuid = $1', [userUuid], (row) => row.email)
 
-    const device = await User2FAServiceServer.addDevice({ userUuid, userEmail: mockUser.email, deviceName: 'test' })
+    const device = await User2FAServiceServer.addDevice({ userUuid, userEmail, deviceName: 'test' })
     secret = device.secret
     backupCodes = device.backupCodes
     await User2FADeviceRepository.update({ uuid: device.uuid, enabled: true })
   })
 
   afterAll(async () => {
-    await User2FAServiceServer.disableAll({ userUuid })
+    await deleteTestUser(userUuid)
     await DB.$pool.end()
   })
 

@@ -8,6 +8,7 @@ export class TableUserSignIn extends TableSchemaPublic {
   readonly authProvider: Column = new Column(this, 'auth_provider', ColumnType.varchar)
   readonly appInfo: Column = new Column(this, 'app_info', ColumnType.jsonb)
   readonly ipAddress: Column = new Column(this, 'ip_address', ColumnType.varchar)
+  readonly country: Column = new Column(this, 'country', ColumnType.varchar)
   readonly userAgent: Column = new Column(this, 'user_agent', ColumnType.varchar)
 
   constructor() {
@@ -15,6 +16,15 @@ export class TableUserSignIn extends TableSchemaPublic {
   }
 
   get columns() {
-    return [this.id, this.userUuid, this.dateCreated, this.authProvider, this.appInfo, this.ipAddress, this.userAgent]
+    return [
+      this.id,
+      this.userUuid,
+      this.dateCreated,
+      this.authProvider,
+      this.appInfo,
+      this.ipAddress,
+      this.country,
+      this.userAgent,
+    ]
   }
 }

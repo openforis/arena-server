@@ -8,6 +8,8 @@ CREATE TABLE user_sign_in
   auth_provider VARCHAR(64)  NULL,
   app_info      jsonb        NULL,
   ip_address    VARCHAR(64)  NULL,
+  -- ISO 3166-1 alpha-2 code of the country of the IP address (DB-IP)
+  country       VARCHAR(2)   NULL,
   user_agent    TEXT         NULL,
   CONSTRAINT user_sign_in_pkey PRIMARY KEY (id),
   CONSTRAINT user_sign_in_user_fk FOREIGN KEY (user_uuid) REFERENCES "user" (uuid) ON DELETE CASCADE

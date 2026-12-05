@@ -291,3 +291,6 @@ $RECYCLE.BIN/
 
 # Ignore local settings for Claude
 .claude/settings.local.json
+
+# DB-IP country database, downloaded by "yarn geoip:download"
+geoip/
