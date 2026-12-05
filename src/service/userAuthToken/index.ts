@@ -18,6 +18,7 @@ import { DB } from '../../db'
 import { Logger } from '../../log'
 import { ProcessEnv } from '../../processEnv'
 import { UserRefreshTokenRepository } from '../../repository'
+import { recordUserAppUsage, UserAppUsageType } from '../userAccess'
 import {
   jwtAlgorithm,
   jwtAlgorithms,
@@ -99,6 +100,17 @@ const createAndStoreRefreshToken = (
   return UserRefreshTokenRepository.insert(refreshToken, client)
 }
 
+// a client that does not send its app info when refreshing the session keeps the one sent when signing in
+// (it also gives the refresh token the expiration of that app)
+const inheritAppInfo = ({
+  props,
+  previousProps,
+}: {
+  props: ArenaUserAuthRefreshTokenProps
+  previousProps?: ArenaUserAuthRefreshTokenProps
+}): ArenaUserAuthRefreshTokenProps =>
+  props?.appInfo || !previousProps?.appInfo ? props : { ...props, appInfo: previousProps.appInfo }
+
 const verifyAndFetchRefreshTokenRecord = async ({
   refreshToken,
   userAuthTokenService,
@@ -133,6 +145,12 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
     const { userUuid, props } = options
     const authToken = createUserAuthToken({ userUuid })
     const refreshToken = await createAndStoreRefreshToken({ userUuid, props }, dbClient)
+    void recordUserAppUsage({
+      userUuid,
+      type: UserAppUsageType.login,
+      appInfo: props?.appInfo,
+      userAgent: props?.userAgent,
+    })
     return { authToken, refreshToken }
   },
   createDownloadAuthToken({ userUuid, fileName }: { userUuid: string; fileName: string }): ArenaAuthToken {
@@ -161,21 +179,35 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
     if (!refreshToken) {
       return Promise.resolve(null)
     }
-    return dbClient.tx(async (t: pgPromise.ITask<any>) => {
-      const tokenRecord = await verifyAndFetchRefreshTokenRecord({ refreshToken, userAuthTokenService: this, t })
-      if (!tokenRecord) {
-        return null
-      }
-      const { uuid, userUuid } = tokenRecord
+    return dbClient
+      .tx(async (t: pgPromise.ITask<any>) => {
+        const tokenRecord = await verifyAndFetchRefreshTokenRecord({ refreshToken, userAuthTokenService: this, t })
+        if (!tokenRecord) {
+          return null
+        }
+        const { uuid, userUuid } = tokenRecord
 
-      const newAuthToken = createUserAuthToken({ userUuid })
+        const newAuthToken = createUserAuthToken({ userUuid })
 
-      await UserRefreshTokenRepository.revoke(uuid, t)
+        await UserRefreshTokenRepository.revoke(uuid, t)
 
-      const newRefreshToken = await createAndStoreRefreshToken({ userUuid, props: refreshTokenProps }, t)
+        const props = inheritAppInfo({ props: refreshTokenProps, previousProps: tokenRecord.props })
+        const newRefreshToken = await createAndStoreRefreshToken({ userUuid, props }, t)
 
-      return { authToken: newAuthToken, refreshToken: newRefreshToken }
-    })
+        return { authToken: newAuthToken, refreshToken: newRefreshToken }
+      })
+      .then((result: { authToken: ArenaAuthToken; refreshToken: ArenaUserAuthRefreshToken } | null) => {
+        if (result) {
+          const { userUuid, props } = result.refreshToken
+          void recordUserAppUsage({
+            userUuid,
+            type: UserAppUsageType.refresh,
+            appInfo: props?.appInfo,
+            userAgent: props?.userAgent,
+          })
+        }
+        return result
+      })
   },
   async deleteExpired(): Promise<number> {
     return UserRefreshTokenRepository.deleteExpired()

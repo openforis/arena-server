@@ -13,6 +13,7 @@ export const extractRefreshTokenProps = ({ req }: { req: Request }): ArenaUserAu
   const { appInfo } = Requests.getParams(req)
   return {
     appInfo,
+    ipAddress: req.ip ?? '',
     userAgent: req.headers['user-agent'] ?? '',
   }
 }

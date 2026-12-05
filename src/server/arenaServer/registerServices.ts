@@ -12,6 +12,7 @@ import {
   User2FAServiceServer,
   UserGroupServiceServer,
   AuthProviderServiceServer,
+  UserAccessServiceServer,
 } from '../../service'
 import { ServerServiceType } from './serverServiceType'
 
@@ -29,3 +30,4 @@ export const registerServices = (): ServiceRegistry =>
     .registerService(ServerServiceType.user2FA, User2FAServiceServer)
     .registerService(ServerServiceType.userGroup, UserGroupServiceServer)
     .registerService(ServerServiceType.authProvider, AuthProviderServiceServer)
+    .registerService(ServerServiceType.userAccess, UserAccessServiceServer)

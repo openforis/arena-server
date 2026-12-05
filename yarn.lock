@@ -1277,6 +1277,7 @@ __metadata:
     jszip: "npm:^3.10.2"
     lint-staged: "npm:^17.6.3"
     log4js: "npm:^6.9.1"
+    maxmind: "npm:^5.1.1"
     npm-run-all: "npm:^4.1.5"
     oauth2-mock-server: "npm:^9.3.0"
     openid-client: "npm:^6.9.1"
@@ -6064,6 +6065,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"maxmind@npm:^5.1.1":
+  version: 5.1.1
+  resolution: "maxmind@npm:5.1.1"
+  dependencies:
+    mmdb-lib: "npm:3.0.5"
+    tiny-lru: "npm:13.1.1"
+  checksum: 10c0/b07c5a059b5a3186cc9477c7936d0ebf5f7cde52241af0ef2e9e20b212d0ede055ae8577fdaf09726e20f8d999174a083b6a86c8e339d675275d5d4dfb6461b6
+  languageName: node
+  linkType: hard
+
 "media-typer@npm:^1.1.0":
   version: 1.1.1
   resolution: "media-typer@npm:1.1.1"
@@ -6193,6 +6204,13 @@ __metadata:
   bin:
     mkdirp: bin/cmd.js
   checksum: 10c0/46ea0f3ffa8bc6a5bc0c7081ffc3907777f0ed6516888d40a518c5111f8366d97d2678911ad1a6882bf592fa9de6c784fea32e1687bb94e1f4944170af48a5cf
+  languageName: node
+  linkType: hard
+
+"mmdb-lib@npm:3.0.5":
+  version: 3.0.5
+  resolution: "mmdb-lib@npm:3.0.5"
+  checksum: 10c0/591a7edfe82c3945fd9e01d264dfeebbee3036df83a5303302b2bcd1111b424705745aa12fe60ba332b2425d6eb9d5b08b7e37959eeda2c8e76e911fb08c336a
   languageName: node
   linkType: hard
 
@@ -7924,6 +7942,13 @@ __metadata:
     readable-stream: "npm:~2.3.6"
     xtend: "npm:~4.0.1"
   checksum: 10c0/cbfe5b57943fa12b4f8c043658c2a00476216d79c014895cef1ac7a1d9a8b31f6b438d0e53eecbb81054b93128324a82ecd59ec1a4f91f01f7ac113dcb14eade
+  languageName: node
+  linkType: hard
+
+"tiny-lru@npm:13.1.1":
+  version: 13.1.1
+  resolution: "tiny-lru@npm:13.1.1"
+  checksum: 10c0/c5912f02dc4931141e242cb3010f98d9b5f685c33b82042bdcb688c5e7500ca3c5537a249dac30815e9cb0b7e360a8f2361a94001a10340cb20c08ccc84a6d63
   languageName: node
   linkType: hard
 

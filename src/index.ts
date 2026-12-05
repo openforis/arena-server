@@ -23,7 +23,9 @@ export {
   TableRecord,
   TableSurvey,
   TableUser,
+  TableUserAppUsage,
   TableUserResetPassword,
+  TableUserSignIn,
   TableAuthGroup,
   TableAuthGroupUser,
   TableUserGroup,
@@ -41,6 +43,8 @@ export type {
   AuthProviderWithSecret,
   ExternalIdentity,
   UserExternalIdentity,
+  UserSession,
+  UserSignIn,
 } from './model'
 
 export { S3Storage } from './fileStorage/s3Storage'
@@ -53,11 +57,13 @@ export {
   JobRepository,
   NodeDefRepository,
   RecordSocketAssociationRepository,
+  UserAppUsageRepository,
+  UserAppUsageType,
 } from './repository'
 export type { JobRow } from './repository'
 
 export type { SurveyDocxOptions, SurveyPdfOptions } from './service/survey'
-export type { SurveyDataMigrationService, AuthProviderService, AuthProviderInput } from './service'
+export type { SurveyDataMigrationService, AuthProviderService, AuthProviderInput, UserAccessService } from './service'
 export { AuthProviderErrorKeys } from './service'
 export { ExternalLoginErrorKeys } from './service/externalLogin'
 export { SurveyDocxGenerator, SurveyPdfGenerator } from './service/survey'

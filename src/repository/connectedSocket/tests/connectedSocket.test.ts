@@ -28,6 +28,18 @@ describe('ConnectedSocketRepository', () => {
     await ConnectedSocketRepository.remove(socketId)
   })
 
+  test('upsert stores the app info of the client', async () => {
+    const socketId = UUIDs.v4()
+    const appInfo = { appId: 'arena', version: '3.0.6', platform: 'web' as const }
+
+    await ConnectedSocketRepository.upsert({ socketId, userUuid, appInfo })
+
+    const row = await DB.one(`SELECT app_info FROM connected_socket WHERE socket_id = $1`, [socketId])
+    expect(row.app_info).toEqual(appInfo)
+
+    await ConnectedSocketRepository.remove(socketId)
+  })
+
   test('exists returns false for a socket that was never connected', async () => {
     await expect(ConnectedSocketRepository.exists(UUIDs.v4())).resolves.toBe(false)
   })

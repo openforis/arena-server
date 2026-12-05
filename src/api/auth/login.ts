@@ -20,6 +20,7 @@ import { ProcessEnv } from '../../processEnv'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
 import { ExpressInitializer, ServerServiceType } from '../../server'
 import { SurveyDataMigrationService, UserTempAuthTokenService, User2FAService } from '../../service'
+import { recordUserSignIn } from '../../service/userAccess'
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
 import { extractRefreshTokenProps, setRefreshTokenCookie } from './authApiCommon'
@@ -100,18 +101,20 @@ export const createSessionTokens = async ({
   req,
   res,
   userUuid,
+  authProvider = null,
 }: {
   req: Request
   res: Response
   userUuid: string
+  // external auth provider id; null: email and password
+  authProvider?: string | null
 }): Promise<string> => {
   const userAuthTokenService: ArenaUserAuthTokenService = ServiceRegistry.getInstance().getService(
     ServiceType.userAuthToken
   )
-  const { authToken, refreshToken } = await userAuthTokenService.createUserAuthTokens({
-    userUuid,
-    props: extractRefreshTokenProps({ req }),
-  })
+  const props = extractRefreshTokenProps({ req })
+  const { authToken, refreshToken } = await userAuthTokenService.createUserAuthTokens({ userUuid, props })
+  void recordUserSignIn({ userUuid, authProvider, ...props })
   setRefreshTokenCookie({ res, refreshToken })
   return authToken.token
 }
