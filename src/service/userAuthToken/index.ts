@@ -18,7 +18,7 @@ import { DB } from '../../db'
 import { Logger } from '../../log'
 import { ProcessEnv } from '../../processEnv'
 import { UserRefreshTokenRepository } from '../../repository'
-import { recordUserActivity, UserActivityType } from '../userActivity'
+import { recordUserAppUsage, UserAppUsageType } from '../userAccess'
 import {
   jwtAlgorithm,
   jwtAlgorithms,
@@ -145,9 +145,9 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
     const { userUuid, props } = options
     const authToken = createUserAuthToken({ userUuid })
     const refreshToken = await createAndStoreRefreshToken({ userUuid, props }, dbClient)
-    void recordUserActivity({
+    void recordUserAppUsage({
       userUuid,
-      type: UserActivityType.login,
+      type: UserAppUsageType.login,
       appInfo: props?.appInfo,
       userAgent: props?.userAgent,
     })
@@ -199,9 +199,9 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
       .then((result: { authToken: ArenaAuthToken; refreshToken: ArenaUserAuthRefreshToken } | null) => {
         if (result) {
           const { userUuid, props } = result.refreshToken
-          void recordUserActivity({
+          void recordUserAppUsage({
             userUuid,
-            type: UserActivityType.refresh,
+            type: UserAppUsageType.refresh,
             appInfo: props?.appInfo,
             userAgent: props?.userAgent,
           })

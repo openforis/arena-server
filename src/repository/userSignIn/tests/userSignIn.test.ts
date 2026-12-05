@@ -6,7 +6,7 @@ import {
   fetchUserSignIns,
   recordUserSignIn,
   userSignInRetentionDays,
-} from '../../../service/userActivity'
+} from '../../../service/userAccess'
 import { UserAuthTokenServiceServer } from '../../../service/userAuthToken'
 import { deleteTestUser, insertTestUser } from '../../connectedSocket/tests/testUtils'
 

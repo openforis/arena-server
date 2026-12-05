@@ -6,5 +6,5 @@ export enum ServerServiceType {
   user2FA = 'user2FA',
   userGroup = 'userGroup',
   authProvider = 'authProvider',
-  userActivity = 'userActivity',
+  userAccess = 'userAccess',
 }

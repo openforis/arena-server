@@ -4,13 +4,13 @@ import { Logger } from '../../log'
 import { lookupCountry } from '../geoIp'
 import { UserSession, UserSignIn } from '../../model'
 import {
-  UserActivityRepository,
-  UserActivityType,
+  UserAppUsageRepository,
+  UserAppUsageType,
   UserRefreshTokenRepository,
   UserSignInRepository,
 } from '../../repository'
 
-const logger = new Logger('UserActivityService')
+const logger = new Logger('UserAccessService')
 
 // longer values are cut (they come from the clients)
 const maxValueLength = 64
@@ -40,18 +40,18 @@ export const sanitizeAppInfo = (appInfo?: Partial<ArenaAppInfo> | null): ArenaAp
 }
 
 /**
- * Records an activity of a user (sign-in, session refresh, WebSocket connection) with the app the user is using.
+ * Records a use of an app by a user (sign-in, session refresh, WebSocket connection).
  * Never throws: an error is only logged, so that it cannot break the sign-in or the connection.
  */
-export const recordUserActivity = async (params: {
+export const recordUserAppUsage = async (params: {
   userUuid: string
-  type: UserActivityType
+  type: UserAppUsageType
   appInfo?: Partial<ArenaAppInfo> | null
   userAgent?: string | null
 }): Promise<void> => {
   const { userUuid, type, appInfo, userAgent } = params
   try {
-    await UserActivityRepository.record({
+    await UserAppUsageRepository.record({
       userUuid,
       type,
       appId: sanitize(appInfo?.appId, maxValueLength),
@@ -60,7 +60,7 @@ export const recordUserActivity = async (params: {
       userAgent: sanitizeOrNull(userAgent, maxUserAgentLength),
     })
   } catch (error) {
-    logger.error(`error recording ${type} activity of user ${userUuid}: ${error}`)
+    logger.error(`error recording ${type} app usage of user ${userUuid}: ${error}`)
   }
 }
 
@@ -128,16 +128,16 @@ export const fetchUserSessions = async ({ userUuid }: { userUuid: string }): Pro
  */
 export const deleteOldUserSignIns = (): Promise<number> => UserSignInRepository.deleteOlderThan(userSignInRetentionDays)
 
-export type UserActivityService = {
+export type UserAccessService = {
   fetchUserSignIns: typeof fetchUserSignIns
   fetchUserSessions: typeof fetchUserSessions
   deleteOldUserSignIns: typeof deleteOldUserSignIns
 }
 
-export const UserActivityServiceServer: UserActivityService = {
+export const UserAccessServiceServer: UserAccessService = {
   fetchUserSignIns,
   fetchUserSessions,
   deleteOldUserSignIns,
 }
 
-export { UserActivityType }
+export { UserAppUsageType }

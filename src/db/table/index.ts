@@ -8,7 +8,7 @@ export {
   TableRecordSocketAssociation,
   TableSurvey,
   TableUser,
-  TableUserActivity,
+  TableUserAppUsage,
   TableUserTempAuthToken,
   TableUserRefreshToken,
   TableUserResetPassword,

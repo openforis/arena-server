@@ -23,7 +23,7 @@ export {
   TableRecord,
   TableSurvey,
   TableUser,
-  TableUserActivity,
+  TableUserAppUsage,
   TableUserResetPassword,
   TableUserSignIn,
   TableAuthGroup,
@@ -57,18 +57,13 @@ export {
   JobRepository,
   NodeDefRepository,
   RecordSocketAssociationRepository,
-  UserActivityRepository,
-  UserActivityType,
+  UserAppUsageRepository,
+  UserAppUsageType,
 } from './repository'
 export type { JobRow } from './repository'
 
 export type { SurveyDocxOptions, SurveyPdfOptions } from './service/survey'
-export type {
-  SurveyDataMigrationService,
-  AuthProviderService,
-  AuthProviderInput,
-  UserActivityService,
-} from './service'
+export type { SurveyDataMigrationService, AuthProviderService, AuthProviderInput, UserAccessService } from './service'
 export { AuthProviderErrorKeys } from './service'
 export { ExternalLoginErrorKeys } from './service/externalLogin'
 export { SurveyDocxGenerator, SurveyPdfGenerator } from './service/survey'

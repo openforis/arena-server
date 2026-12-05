@@ -11,7 +11,7 @@ import {
 import { ClusterBus, ClusterEvent, runWithClusterLock } from '../clusterBus'
 import { ConnectedSocketRepository } from '../repository'
 import { isAccessTokenPayload } from '../service/userAuthToken'
-import { recordUserActivity, sanitizeAppInfo, UserActivityType } from '../service/userActivity'
+import { recordUserAppUsage, sanitizeAppInfo, UserAppUsageType } from '../service/userAccess'
 import { Logger } from '../log'
 import { ArenaApp } from '../server'
 import { WebSocketEvent } from './event'
@@ -83,9 +83,9 @@ export class WebSocketServer {
 
       this.addSocket(userUuid, socket)
 
-      void recordUserActivity({
+      void recordUserAppUsage({
         userUuid,
-        type: UserActivityType.connection,
+        type: UserAppUsageType.connection,
         appInfo: socket.handshake.auth?.appInfo,
         userAgent: socket.handshake.headers['user-agent'],
       })

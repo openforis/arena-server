@@ -1,7 +1,7 @@
 import { Column, ColumnType } from '../../column'
 import { TableSchemaPublic } from './tableSchemaPublic'
 
-export class TableUserActivity extends TableSchemaPublic {
+export class TableUserAppUsage extends TableSchemaPublic {
   readonly userUuid: Column = new Column(this, 'user_uuid', ColumnType.uuid)
   readonly date: Column = new Column(this, 'date', ColumnType.date)
   readonly appId: Column = new Column(this, 'app_id', ColumnType.varchar)
@@ -15,7 +15,7 @@ export class TableUserActivity extends TableSchemaPublic {
   readonly userAgent: Column = new Column(this, 'user_agent', ColumnType.varchar)
 
   constructor() {
-    super('user_activity')
+    super('user_app_usage')
   }
 
   get columns() {

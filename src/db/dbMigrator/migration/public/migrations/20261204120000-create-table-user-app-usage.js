@@ -19,7 +19,7 @@ exports.setup = function (options, seedLink) {
 }
 
 exports.up = function (db) {
-  var filePath = path.join(__dirname, 'sqls', '20261204120000-create-table-user-activity-up.sql')
+  var filePath = path.join(__dirname, 'sqls', '20261204120000-create-table-user-app-usage-up.sql')
   return new Promise(function (resolve, reject) {
     fs.readFile(filePath, { encoding: 'utf-8' }, function (err, data) {
       if (err) return reject(err)
@@ -33,7 +33,7 @@ exports.up = function (db) {
 }
 
 exports.down = function (db) {
-  var filePath = path.join(__dirname, 'sqls', '20261204120000-create-table-user-activity-down.sql')
+  var filePath = path.join(__dirname, 'sqls', '20261204120000-create-table-user-app-usage-down.sql')
   return new Promise(function (resolve, reject) {
     fs.readFile(filePath, { encoding: 'utf-8' }, function (err, data) {
       if (err) return reject(err)
