@@ -11,7 +11,7 @@ import {
 import { ClusterBus, ClusterEvent, runWithClusterLock } from '../clusterBus'
 import { ConnectedSocketRepository } from '../repository'
 import { isAccessTokenPayload } from '../service/userAuthToken'
-import { recordUserActivity, UserActivityType } from '../service/userActivity'
+import { recordUserActivity, sanitizeAppInfo, UserActivityType } from '../service/userActivity'
 import { Logger } from '../log'
 import { ArenaApp } from '../server'
 import { WebSocketEvent } from './event'
@@ -179,7 +179,8 @@ export class WebSocketServer {
     const socketIds = WebSocketServer.socketIdsByUserUuid.get(userUuid)
     socketIds?.add(socket.id)
 
-    ConnectedSocketRepository.upsert({ socketId: socket.id, userUuid }).catch((error) =>
+    const appInfo = sanitizeAppInfo(socket.handshake.auth?.appInfo)
+    ConnectedSocketRepository.upsert({ socketId: socket.id, userUuid, appInfo }).catch((error) =>
       WebSocketServer.logger.error(`error persisting connected socket ${socket.id}: ${error}`)
     )
   }

@@ -230,7 +230,7 @@ const completeLogin = async (
     res.redirect(withQuery(paths.login, { externalLoginStep: '2fa', provider: provider.id }))
     return
   }
-  await createSessionTokens({ req, res, userUuid })
+  await createSessionTokens({ req, res, userUuid, authProvider: provider.id })
   res.redirect(paths.loginSuccess)
 }
 
@@ -290,7 +290,7 @@ const handleTwoFactor = async (req: Request, res: Response): Promise<void> => {
   }
   res.clearCookie(pendingTwoFactorCookieName, { path: cookiePath })
   const user = (await getUserService().get({ userUuid })) as ArenaUser
-  const authToken = await createSessionTokens({ req, res, userUuid })
+  const authToken = await createSessionTokens({ req, res, userUuid, authProvider: pending.providerId })
   await sendUser({ req, res, user, authToken })
 }
 
@@ -331,7 +331,7 @@ const handleMobileToken = async (req: Request, res: Response): Promise<void> => 
     }
   }
   const user = (await getUserService().get({ userUuid })) as ArenaUser
-  const authToken = await createSessionTokens({ req, res, userUuid })
+  const authToken = await createSessionTokens({ req, res, userUuid, authProvider: provider.id })
   await sendUser({ req, res, user, authToken })
 }
 

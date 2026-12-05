@@ -31,6 +31,7 @@ export {
   TableUserTempAuthToken,
   TableUserRefreshToken,
   TableUserResetPassword,
+  TableUserSignIn,
   TableUser2FADevice,
   TableUserExternalIdentity,
   TableAuthGroup,

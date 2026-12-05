@@ -2,6 +2,7 @@ import { Express } from 'express'
 
 import { ExpressInitializer } from '../server'
 
+import { AccountApi } from './account'
 import { AuthApi } from './auth'
 import { DataQueryApi } from './dataQuery'
 import { InfoApi } from './info'
@@ -11,6 +12,7 @@ import { UserGroupApi } from './userGroup'
 
 export const Api: ExpressInitializer = {
   init: (express: Express): void => {
+    AccountApi.init(express)
     AuthApi.init(express)
     DataQueryApi.init(express)
     InfoApi.init(express)
