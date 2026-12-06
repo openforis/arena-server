@@ -34,7 +34,7 @@ const configCommon = {
   // How long to wait for a connection from the pool (or a new connection to Postgres) before erroring
   connectionTimeoutMillis: ProcessEnv.pgConnectionTimeoutMillis,
   // Max number of clients in the pool
-  max: 30,
+  max: ProcessEnv.pgPoolMax,
   ssl: sslConfig,
 }
 
