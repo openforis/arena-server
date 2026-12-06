@@ -1,5 +1,6 @@
 import { DB } from '../../../db'
 import { DBMigrator } from '../../../db/dbMigrator'
+import { lookupCountry } from '../../../service/geoIp'
 import { recordUserAppUsage } from '../../../service/userAccess'
 import { UserAuthTokenServiceServer } from '../../../service/userAuthToken'
 import { deleteTestUser, insertTestUser } from '../../connectedSocket/tests/testUtils'
@@ -12,12 +13,13 @@ type AppUsageRow = {
   logins_count: number
   refreshes_count: number
   connections_count: number
+  country: string | null
   user_agent: string | null
 }
 
 const fetchRows = (userUuid: string): Promise<AppUsageRow[]> =>
   DB.manyOrNone(
-    `SELECT app_id, app_version, platform, logins_count, refreshes_count, connections_count, user_agent
+    `SELECT app_id, app_version, platform, logins_count, refreshes_count, connections_count, country, user_agent
      FROM user_app_usage WHERE user_uuid = $1 ORDER BY app_id, app_version, platform`,
     [userUuid]
   )
@@ -63,6 +65,7 @@ describe('UserAppUsageRepository', () => {
         logins_count: 1,
         refreshes_count: 1,
         connections_count: 2,
+        country: null,
         // a missing user agent keeps the last known one
         user_agent: 'agent 2',
       },
@@ -88,6 +91,24 @@ describe('UserAppUsageRepository', () => {
     ])
   })
 
+  test('record updates the country only when known', async () => {
+    await UserAppUsageRepository.record({ userUuid, type: UserAppUsageType.login, ...webApp, country: 'IT' })
+    await UserAppUsageRepository.record({ userUuid, type: UserAppUsageType.connection, ...webApp, country: null })
+    expect((await fetchRows(userUuid))[0].country).toBe('IT')
+
+    await UserAppUsageRepository.record({ userUuid, type: UserAppUsageType.refresh, ...webApp, country: 'FR' })
+    expect((await fetchRows(userUuid))[0].country).toBe('FR')
+  })
+
+  test('recordUserAppUsage stores the country of the IP address', async () => {
+    await recordUserAppUsage({ userUuid, type: UserAppUsageType.connection, ipAddress: '8.8.8.8' })
+    await recordUserAppUsage({ userUuid, type: UserAppUsageType.connection, ipAddress: '10.0.0.1' })
+
+    const rows = await fetchRows(userUuid)
+    expect(rows).toEqual([expect.objectContaining({ country: await lookupCountry('8.8.8.8'), connections_count: 2 })])
+    expect(rows[0].country).toMatch(/^[A-Z]{2}$/)
+  })
+
   test('recordUserAppUsage stores a missing app info as empty values and never throws', async () => {
     await recordUserAppUsage({ userUuid, type: UserAppUsageType.connection, appInfo: undefined })
     // unknown user: the foreign key error is only logged
@@ -107,7 +128,7 @@ describe('UserAppUsageRepository', () => {
     })
     const rotated = await UserAuthTokenServiceServer.rotateTokens({
       refreshToken: refreshToken.token,
-      refreshTokenProps: { userAgent: 'Arena Mobile' },
+      refreshTokenProps: { userAgent: 'Arena Mobile', ipAddress: '8.8.8.8' },
     })
     expect(rotated?.refreshToken.props.appInfo).toEqual(appInfo)
 
@@ -121,6 +142,8 @@ describe('UserAppUsageRepository', () => {
         platform: 'ios',
         logins_count: 1,
         refreshes_count: 1,
+        // the session refresh records the country of its IP address
+        country: await lookupCountry('8.8.8.8'),
       }),
     ])
   })

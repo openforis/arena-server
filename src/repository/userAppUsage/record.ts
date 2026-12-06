@@ -15,6 +15,8 @@ export type UserAppUsageRecordParams = {
   appId: string
   appVersion: string
   platform: string
+  // ISO 3166-1 alpha-2 code of the country of the IP address
+  country?: string | null
   userAgent?: string | null
 }
 
@@ -26,10 +28,10 @@ const countColumnByType = (table: TableUserAppUsage): Record<UserAppUsageType, s
 
 /**
  * Records a use of an app by a user in the row of the current day (UTC) and app: increments the count of the type
- * and updates the last seen time and the user agent.
+ * and updates the last seen time, the country and the user agent (when known).
  */
 export const record = async (params: UserAppUsageRecordParams, client: BaseProtocol = DB): Promise<void> => {
-  const { userUuid, type, appId, appVersion, platform, userAgent = null } = params
+  const { userUuid, type, appId, appVersion, platform, country = null, userAgent = null } = params
   const table = new TableUserAppUsage()
   const countColumn = countColumnByType(table)[type]
 
@@ -37,15 +39,16 @@ export const record = async (params: UserAppUsageRecordParams, client: BaseProto
     `
     INSERT INTO ${table.nameQualified}
       (${table.userUuid.columnName}, ${table.date.columnName}, ${table.appId.columnName}, ${table.appVersion.columnName},
-       ${table.platform.columnName}, ${countColumn}, ${table.userAgent.columnName})
+       ${table.platform.columnName}, ${countColumn}, ${table.country.columnName}, ${table.userAgent.columnName})
     VALUES
-      ($/userUuid/, (now() AT TIME ZONE 'UTC')::date, $/appId/, $/appVersion/, $/platform/, 1, $/userAgent/)
+      ($/userUuid/, (now() AT TIME ZONE 'UTC')::date, $/appId/, $/appVersion/, $/platform/, 1, $/country/, $/userAgent/)
     ON CONFLICT ON CONSTRAINT user_app_usage_pkey
     DO UPDATE SET
       ${countColumn} = ${table.nameQualified}.${countColumn} + 1,
       ${table.lastSeenAt.columnName} = (now() AT TIME ZONE 'UTC'),
+      ${table.country.columnName} = COALESCE(EXCLUDED.${table.country.columnName}, ${table.nameQualified}.${table.country.columnName}),
       ${table.userAgent.columnName} = COALESCE(EXCLUDED.${table.userAgent.columnName}, ${table.nameQualified}.${table.userAgent.columnName})
     `,
-    { userUuid, appId, appVersion, platform, userAgent }
+    { userUuid, appId, appVersion, platform, country, userAgent }
   )
 }

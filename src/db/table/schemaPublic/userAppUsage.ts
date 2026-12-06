@@ -12,6 +12,7 @@ export class TableUserAppUsage extends TableSchemaPublic {
   readonly connectionsCount: Column = new Column(this, 'connections_count', ColumnType.integer)
   readonly firstSeenAt: Column = new Column(this, 'first_seen_at', ColumnType.timeStamp)
   readonly lastSeenAt: Column = new Column(this, 'last_seen_at', ColumnType.timeStamp)
+  readonly country: Column = new Column(this, 'country', ColumnType.varchar)
   readonly userAgent: Column = new Column(this, 'user_agent', ColumnType.varchar)
 
   constructor() {
@@ -30,6 +31,7 @@ export class TableUserAppUsage extends TableSchemaPublic {
       this.connectionsCount,
       this.firstSeenAt,
       this.lastSeenAt,
+      this.country,
       this.userAgent,
     ]
   }

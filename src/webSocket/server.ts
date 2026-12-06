@@ -13,7 +13,9 @@ import { ConnectedSocketRepository } from '../repository'
 import { isAccessTokenPayload } from '../service/userAuthToken'
 import { recordUserAppUsage, sanitizeAppInfo, UserAppUsageType } from '../service/userAccess'
 import { Logger } from '../log'
+import { ProcessEnv } from '../processEnv'
 import { ArenaApp } from '../server'
+import { getClientIpAddress } from '../utils'
 import { WebSocketEvent } from './event'
 
 // ClusterEvent.targetType values used for WebSocket delivery - opaque to ClusterBus itself.
@@ -87,6 +89,11 @@ export class WebSocketServer {
         userUuid,
         type: UserAppUsageType.connection,
         appInfo: socket.handshake.auth?.appInfo,
+        ipAddress: getClientIpAddress({
+          remoteAddress: socket.handshake.address,
+          forwardedFor: socket.handshake.headers['x-forwarded-for'],
+          trustProxyHops: ProcessEnv.trustProxyHops,
+        }),
         userAgent: socket.handshake.headers['user-agent'],
       })
 

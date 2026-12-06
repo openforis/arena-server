@@ -34,6 +34,11 @@ export const initApp = (options: InitAppOptions = defaultOptions): ArenaApp => {
   const { bodyParseLimit, fileSizeLimit, initialMiddlewares = [] } = { ...defaultOptions, ...options }
   const app: Express = express()
 
+  if (ProcessEnv.trustProxyHops > 0) {
+    // behind a proxy (e.g. Heroku, AWS ELB, Nginx): req.ip is the client IP (rate limits, sign-in country)
+    app.set('trust proxy', ProcessEnv.trustProxyHops)
+  }
+
   for (const middleware of initialMiddlewares) {
     app.use(middleware)
   }
