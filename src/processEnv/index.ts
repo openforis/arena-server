@@ -142,6 +142,7 @@ export const buildProcessEnv = (env: NodeJS.ProcessEnv = process.env) => {
     pgConnectionTimeoutMillis: Number.isFinite(Number(env.PG_CONNECTION_TIMEOUT_MILLIS))
       ? Number(env.PG_CONNECTION_TIMEOUT_MILLIS)
       : 30000,
+    pgPoolMax: Number(env.PG_POOL_MAX) > 0 ? Number(env.PG_POOL_MAX) : 30,
     disableDbMigrations: isTrue(env.DISABLE_DB_MIGRATIONS),
 
     // Express
