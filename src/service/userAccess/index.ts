@@ -40,16 +40,17 @@ export const sanitizeAppInfo = (appInfo?: Partial<ArenaAppInfo> | null): ArenaAp
 }
 
 /**
- * Records a use of an app by a user (sign-in, session refresh, WebSocket connection).
+ * Records a use of an app by a user (sign-in, session refresh, WebSocket connection), with the country of the IP address.
  * Never throws: an error is only logged, so that it cannot break the sign-in or the connection.
  */
 export const recordUserAppUsage = async (params: {
   userUuid: string
   type: UserAppUsageType
   appInfo?: Partial<ArenaAppInfo> | null
+  ipAddress?: string | null
   userAgent?: string | null
 }): Promise<void> => {
-  const { userUuid, type, appInfo, userAgent } = params
+  const { userUuid, type, appInfo, ipAddress, userAgent } = params
   try {
     await UserAppUsageRepository.record({
       userUuid,
@@ -57,6 +58,7 @@ export const recordUserAppUsage = async (params: {
       appId: sanitize(appInfo?.appId, maxValueLength),
       appVersion: sanitize(appInfo?.version, maxValueLength),
       platform: sanitize(appInfo?.platform, maxValueLength),
+      country: await lookupCountry(sanitizeOrNull(ipAddress, maxValueLength)),
       userAgent: sanitizeOrNull(userAgent, maxUserAgentLength),
     })
   } catch (error) {

@@ -149,6 +149,7 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
       userUuid,
       type: UserAppUsageType.login,
       appInfo: props?.appInfo,
+      ipAddress: props?.ipAddress,
       userAgent: props?.userAgent,
     })
     return { authToken, refreshToken }
@@ -203,6 +204,7 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
             userUuid,
             type: UserAppUsageType.refresh,
             appInfo: props?.appInfo,
+            ipAddress: props?.ipAddress,
             userAgent: props?.userAgent,
           })
         }

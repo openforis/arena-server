@@ -9,6 +9,13 @@ const removeTrailingSlashes = (value: string): string => {
 
 const isTrue = (val: any): boolean => String(val).toLocaleLowerCase() === 'true' || String(val) === '1'
 
+// proxies between the clients and the server (default 1 with USE_HTTPS, behind a proxy terminating TLS)
+const getTrustProxyHops = (env: NodeJS.ProcessEnv): number => {
+  const hops = Number(env.TRUST_PROXY_HOPS)
+  if (env.TRUST_PROXY_HOPS && Number.isInteger(hops) && hops >= 0) return hops
+  return isTrue(env.USE_HTTPS) ? 1 : 0
+}
+
 const getJson = (val: string | undefined): unknown => {
   if (!val) return undefined
   try {
@@ -140,6 +147,7 @@ export const buildProcessEnv = (env: NodeJS.ProcessEnv = process.env) => {
 
     // Express
     useHttps: isTrue(env.USE_HTTPS),
+    trustProxyHops: getTrustProxyHops(env),
     fileUploadLimit: Number(env.FILE_UPLOAD_LIMIT) || 1024 ** 3,
 
     // Email
