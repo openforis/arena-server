@@ -18,7 +18,7 @@ export const getClientIpAddress = ({
     .map((address) => address.trim())
     .filter(Boolean)
   // the nearest address first: the remote one, then the forwarded ones from right to left
-  const addresses = [remoteAddress ?? '', ...forwardedAddresses.reverse()]
+  const addresses = [remoteAddress ?? '', ...forwardedAddresses.toReversed()]
   const index = Math.min(Math.max(trustProxyHops, 0), addresses.length - 1)
   return addresses[index] || null
 }
