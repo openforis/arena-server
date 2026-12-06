@@ -159,3 +159,20 @@ describe('ProcessEnv login rate limit', () => {
     expect(ProcessEnv.loginRateLimitMaxFailedAttemptsPerAccount).toBe(3)
   })
 })
+
+describe('ProcessEnv DB pool size', () => {
+  test('defaults to 30 connections', () => {
+    const env = { ...process.env }
+    delete env.PG_POOL_MAX
+
+    expect(buildProcessEnv(env).pgPoolMax).toBe(30)
+  })
+
+  test('reads PG_POOL_MAX', () => {
+    expect(buildProcessEnv({ ...process.env, PG_POOL_MAX: '5' }).pgPoolMax).toBe(5)
+  })
+
+  test.each(['0', '-1', 'abc'])('ignores the invalid value %s', (value) => {
+    expect(buildProcessEnv({ ...process.env, PG_POOL_MAX: value }).pgPoolMax).toBe(30)
+  })
+})
