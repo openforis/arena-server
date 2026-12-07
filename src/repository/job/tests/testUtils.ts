@@ -3,7 +3,7 @@ import { DB } from '../../../db'
 export const insertTestUser = async (): Promise<string> => {
   const { uuid } = await DB.one<{ uuid: string }>(
     `INSERT INTO "user" (email, status) VALUES ($1, 'ACCEPTED') RETURNING uuid`,
-    [`job-test-${Date.now()}@openforis-arena.org`]
+    [`job-test-${Date.now()}-${Math.random().toString(36).slice(2)}@openforis-arena.org`]
   )
   return uuid
 }
