@@ -12,6 +12,8 @@ export interface JobRow {
   dateCreated: Date
   dateModified: Date
   instanceId: string | null
+  // JSON params to rebuild the job in another process (null for jobs inserted before they were stored)
+  params: Record<string, unknown> | null
 }
 
 export const transformCallbackSafe = (row: any): JobRow | null => {
@@ -28,6 +30,7 @@ export const transformCallbackSafe = (row: any): JobRow | null => {
     dateCreated: row.date_created,
     dateModified: row.date_modified,
     instanceId: row.instance_id,
+    params: row.params ?? null,
   }
 }
 

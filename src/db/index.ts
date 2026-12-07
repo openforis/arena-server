@@ -22,6 +22,7 @@ export {
   TableDataQuery,
   TableInfo,
   TableJob,
+  TableJobWorker,
   TableNodeDef,
   TableRecord,
   TableRecordSocketAssociation,

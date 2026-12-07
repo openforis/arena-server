@@ -5,6 +5,7 @@ export {
   TableConnectedSocket,
   TableInfo,
   TableJob,
+  TableJobWorker,
   TableRecordSocketAssociation,
   TableSurvey,
   TableUser,

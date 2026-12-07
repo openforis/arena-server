@@ -136,4 +136,138 @@ describe('JobRepository', () => {
 
     await JobRepository.updateStatus({ uuid, status: JobStatus.succeeded })
   })
+
+  test('insert stores the job params', async () => {
+    const uuid = UUIDs.v4()
+    const params = { cycle: '0', options: { includeFiles: true }, inputFileId: UUIDs.v4() }
+
+    const inserted = await JobRepository.insert({ uuid, userUuid, surveyId, type: 'TestJob', params })
+    expect(inserted.params).toEqual(params)
+    await expect(JobRepository.getByUuid(uuid)).resolves.toMatchObject({ params })
+
+    await JobRepository.updateStatus({ uuid, status: JobStatus.succeeded })
+  })
+
+  test('updateSummary stores the summary in props, keeping the other props', async () => {
+    const uuid = UUIDs.v4()
+    await JobRepository.insert({ uuid, userUuid, surveyId, type: 'TestJob' })
+    await JobRepository.updateStatus({ uuid, status: JobStatus.running, props: { startTime: 'start' } })
+
+    await JobRepository.updateSummary({ uuid, summary: { innerJobs: [{ type: 'InnerJob' }], currentInnerJobIndex: 0 } })
+    await JobRepository.updateSummary({ uuid, summary: { innerJobs: [{ type: 'InnerJob' }], currentInnerJobIndex: 1 } })
+
+    const job = await JobRepository.getByUuid(uuid)
+    expect(job?.props).toEqual({
+      startTime: 'start',
+      summary: { innerJobs: [{ type: 'InnerJob' }], currentInnerJobIndex: 1 },
+    })
+
+    await JobRepository.updateStatus({ uuid, status: JobStatus.succeeded })
+  })
+
+  test('cancelPending cancels only a pending job', async () => {
+    const uuidPending = UUIDs.v4()
+    const uuidRunning = UUIDs.v4()
+    await JobRepository.insert({ uuid: uuidPending, userUuid, surveyId, type: 'TestJob' })
+    await JobRepository.insert({ uuid: uuidRunning, userUuid, surveyId, type: 'TestJob' })
+    await JobRepository.updateStatus({ uuid: uuidRunning, status: JobStatus.running })
+
+    await expect(JobRepository.cancelPending(uuidPending)).resolves.toMatchObject({ status: JobStatus.canceled })
+    await expect(JobRepository.cancelPending(uuidRunning)).resolves.toBeNull()
+    await expect(JobRepository.getByUuid(uuidRunning)).resolves.toMatchObject({ status: JobStatus.running })
+
+    await JobRepository.updateStatus({ uuid: uuidRunning, status: JobStatus.succeeded })
+  })
+
+  describe('claimNext', () => {
+    const instanceId = 'test-worker'
+    const otherUserUuids: string[] = []
+    let otherSurveyId: number
+
+    const insertUser = async () => {
+      const uuid = await insertTestUser()
+      otherUserUuids.push(uuid)
+      return uuid
+    }
+
+    beforeAll(async () => {
+      // no other active job of this instance: the claims would pick them
+      await JobRepository.failOrphanedByInstanceId(ProcessEnv.instanceId)
+      await JobRepository.failOrphanedByInstanceId(instanceId)
+      otherSurveyId = await insertTestSurvey(userUuid)
+    })
+
+    afterEach(async () => {
+      await JobRepository.failOrphanedByInstanceId(ProcessEnv.instanceId)
+      await JobRepository.failOrphanedByInstanceId(instanceId)
+    })
+
+    afterAll(async () => {
+      await deleteTestSurvey(otherSurveyId)
+      for (const uuid of otherUserUuids) {
+        await deleteTestUser(uuid)
+      }
+    })
+
+    test('returns null when no job is pending', async () => {
+      await expect(JobRepository.claimNext({ instanceId })).resolves.toBeNull()
+    })
+
+    test('claims jobs without survey first, then by creation date, one per user and survey', async () => {
+      const userA = userUuid
+      const userB = await insertUser()
+      const userC = await insertUser()
+      const jobA = UUIDs.v4()
+      const jobB = UUIDs.v4()
+      const jobGlobal = UUIDs.v4()
+      const jobGlobal2 = UUIDs.v4()
+      await JobRepository.insert({ uuid: jobA, userUuid: userA, surveyId, type: 'TestJob' })
+      await JobRepository.insert({ uuid: jobB, userUuid: userB, surveyId, type: 'TestJob' })
+      await JobRepository.insert({ uuid: jobGlobal, userUuid: userC, type: 'GlobalJob' })
+
+      const claimedGlobal = await JobRepository.claimNext({ instanceId })
+      expect(claimedGlobal).toMatchObject({ uuid: jobGlobal, status: JobStatus.running, instanceId })
+
+      await expect(JobRepository.claimNext({ instanceId })).resolves.toMatchObject({ uuid: jobA })
+      // survey busy (jobA) and only one global job at a time
+      await JobRepository.insert({ uuid: jobGlobal2, userUuid: userB, type: 'GlobalJob' })
+      await expect(JobRepository.claimNext({ instanceId })).resolves.toBeNull()
+
+      await JobRepository.updateStatus({ uuid: jobA, status: JobStatus.succeeded })
+      await expect(JobRepository.claimNext({ instanceId })).resolves.toMatchObject({ uuid: jobB })
+      // user B busy (jobB)
+      await JobRepository.updateStatus({ uuid: jobGlobal, status: JobStatus.succeeded })
+      await expect(JobRepository.claimNext({ instanceId })).resolves.toBeNull()
+
+      await JobRepository.updateStatus({ uuid: jobB, status: JobStatus.succeeded })
+      await expect(JobRepository.claimNext({ instanceId })).resolves.toMatchObject({ uuid: jobGlobal2 })
+    })
+
+    test('jobs of different users and surveys run at the same time', async () => {
+      const userB = await insertUser()
+      const job1 = UUIDs.v4()
+      const job2 = UUIDs.v4()
+      await JobRepository.insert({ uuid: job1, userUuid, surveyId, type: 'TestJob' })
+      await JobRepository.insert({ uuid: job2, userUuid: userB, surveyId: otherSurveyId, type: 'TestJob' })
+
+      await expect(JobRepository.claimNext({ instanceId })).resolves.toMatchObject({ uuid: job1 })
+      await expect(JobRepository.claimNext({ instanceId })).resolves.toMatchObject({ uuid: job2 })
+    })
+
+    test('concurrent claims never run two jobs of the same survey', async () => {
+      const userB = await insertUser()
+      await JobRepository.insert({ uuid: UUIDs.v4(), userUuid, surveyId, type: 'TestJob' })
+      await JobRepository.insert({ uuid: UUIDs.v4(), userUuid: userB, surveyId, type: 'TestJob' })
+
+      const claimed = await Promise.all([
+        JobRepository.claimNext({ instanceId: 'worker-1' }),
+        JobRepository.claimNext({ instanceId: 'worker-2' }),
+      ])
+      expect(claimed.filter(Boolean)).toHaveLength(1)
+
+      for (const id of ['worker-1', 'worker-2']) {
+        await JobRepository.failOrphanedByInstanceId(id)
+      }
+    })
+  })
 })

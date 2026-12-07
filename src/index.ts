@@ -55,12 +55,13 @@ export { ProcessEnv, NodeEnv } from './processEnv'
 export {
   ConnectedSocketRepository,
   JobRepository,
+  JobWorkerRepository,
   NodeDefRepository,
   RecordSocketAssociationRepository,
   UserAppUsageRepository,
   UserAppUsageType,
 } from './repository'
-export type { JobRow } from './repository'
+export type { JobRow, JobWorkerRow } from './repository'
 
 export type { SurveyDocxOptions, SurveyPdfOptions } from './service/survey'
 export type { SurveyDataMigrationService, AuthProviderService, AuthProviderInput, UserAccessService } from './service'
