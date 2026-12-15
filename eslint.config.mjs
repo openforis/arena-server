@@ -19,6 +19,6 @@ export default tseslint.config(
     },
   },
   {
-    ignores: ['src/db/dbMigrator/migration/**/*.js', 'dist/**'],
+    ignores: ['dist/**'],
   }
 );

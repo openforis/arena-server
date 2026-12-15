@@ -1,7 +1,8 @@
+import fs from 'node:fs'
 import path from 'node:path'
 
-import { Schemata } from '../../schemata'
-import { DBMigrate } from '../dbMigrate'
+import { Schemata } from '../schemata'
+import { getMigrationFolder } from './migrationFolder'
 
 enum ArgName {
   name = 'name',
@@ -24,9 +25,15 @@ const getArgv = (name: ArgName, defaultValue?: string): string => {
   return arg.split(namePattern)[1]
 }
 
+// current UTC date time formatted as YYYYMMDDHHmmss
+const formatTimestamp = (date: Date): string => date.toISOString().replaceAll(/\D/g, '').slice(0, 14)
+
 const name = getArgv(ArgName.name)
 const schema = getArgv(ArgName.schema, Schemata.PUBLIC)
-const cwd = getArgv(ArgName.cwd, path.resolve(__dirname, '..'))
+const cwd = getArgv(ArgName.cwd, path.resolve(__dirname, 'migrations'))
 
-const dbMigrate = DBMigrate.getInstance(schema, cwd)
-dbMigrate.create(name)
+const folder = path.join(cwd, getMigrationFolder(schema))
+fs.mkdirSync(folder, { recursive: true })
+const filePath = path.join(folder, `${formatTimestamp(new Date())}-${name}.sql`)
+fs.writeFileSync(filePath, `-- ${name}\n`)
+console.log(`created migration ${filePath}`)

@@ -1,11 +1,13 @@
 import fs from 'node:fs'
+import path from 'node:path'
 import { Versions } from '@openforis/arena-core'
 
 import { Logger } from '../../log'
 import { SurveyRepository } from '../../repository'
 import { DB } from '../db'
 import { Schemata } from '../schemata'
-import { DBMigrate } from './dbMigrate'
+import { getMigrationFolder } from './migrationFolder'
+import { runMigrations } from './migrationRunner'
 
 const logger = new Logger('DBMigrator')
 
@@ -25,18 +27,20 @@ const surveySchemaMigrationRequired = (appVersion: string | null): boolean =>
   appVersion === null ||
   [...APP_VERSIONS_REQUIRING_SURVEY_SCHEMA_MIGRATION].some((version) => Versions.isGreaterThan(version, appVersion))
 
-const migrateSchema = async (params: { schema?: string; migrationsFolder?: string } = {}): Promise<void> => {
-  const { schema = Schemata.PUBLIC, migrationsFolder = __dirname } = params
+// folder containing the migrations of each schema type, in the public and survey subfolders
+const MIGRATIONS_FOLDER_DEFAULT = path.join(__dirname, 'migrations')
 
-  if (!fs.existsSync(migrationsFolder)) return
+const migrateSchema = async (params: { schema?: string; migrationsFolder?: string } = {}): Promise<void> => {
+  const { schema = Schemata.PUBLIC, migrationsFolder = MIGRATIONS_FOLDER_DEFAULT } = params
+
+  const folder = path.join(migrationsFolder, getMigrationFolder(schema))
+  if (!fs.existsSync(folder)) return
 
   if (schema !== Schemata.PUBLIC) {
-    await DB.none(`CREATE SCHEMA IF NOT EXISTS ${schema}`)
+    await DB.none(`CREATE SCHEMA IF NOT EXISTS $1:name`, [schema])
   }
 
-  const dbm = DBMigrate.getInstance(schema, migrationsFolder)
-  dbm.silence(true)
-  await dbm.up()
+  await runMigrations({ schema, folder })
 }
 
 const migrateSurveySchema = async (surveyId: number): Promise<void> => {
