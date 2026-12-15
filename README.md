@@ -53,7 +53,7 @@ It must be added to the root directory of the project and must match the templat
 
 Migrations are run automatically on server startup.
 
-Every migration is a single SQL file in `src/db/dbMigrator/migrations/<public|survey>/<timestamp>-<name>.sql`.
+Every migration is a single SQL file in `src/db/dbMigrator/migration/<public|survey>/<timestamp>-<name>.sql`.
 On startup the migrations not applied yet to a schema are run in name order, each one in its own transaction, and
 recorded in the `migrations` table of that schema. Migrations of the `survey` folder are applied to every survey schema
 (`survey_<id>`), with that schema first in the `search_path`.
@@ -66,7 +66,7 @@ When you need execute DDL or other update update logic (e.g. to add a new table 
 yarn dbmigrate:create --name=add-table-dbtable
 ```
 
-Now you'll see a new file `src/db/dbMigrator/migrations/public/<timestamp>-add-table-dbtable.sql`: edit it to contain your DDL statements.
+Now you'll see a new file `src/db/dbMigrator/migration/public/<timestamp>-add-table-dbtable.sql`: edit it to contain your DDL statements.
 
 By default, migrations are applied to the `public` schema; if you need to update the `survey` schema, pass `--schema=survey` as parameter. E.g.
 

@@ -28,7 +28,7 @@ const surveySchemaMigrationRequired = (appVersion: string | null): boolean =>
   [...APP_VERSIONS_REQUIRING_SURVEY_SCHEMA_MIGRATION].some((version) => Versions.isGreaterThan(version, appVersion))
 
 // folder containing the migrations of each schema type, in the public and survey subfolders
-const MIGRATIONS_FOLDER_DEFAULT = path.join(__dirname, 'migrations')
+const MIGRATIONS_FOLDER_DEFAULT = path.join(__dirname, 'migration')
 
 const migrateSchema = async (params: { schema?: string; migrationsFolder?: string } = {}): Promise<void> => {
   const { schema = Schemata.PUBLIC, migrationsFolder = MIGRATIONS_FOLDER_DEFAULT } = params

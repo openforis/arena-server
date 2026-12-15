@@ -30,7 +30,7 @@ const formatTimestamp = (date: Date): string => date.toISOString().replaceAll(/\
 
 const name = getArgv(ArgName.name)
 const schema = getArgv(ArgName.schema, Schemata.PUBLIC)
-const cwd = getArgv(ArgName.cwd, path.resolve(__dirname, 'migrations'))
+const cwd = getArgv(ArgName.cwd, path.resolve(__dirname, 'migration'))
 
 const folder = path.join(cwd, getMigrationFolder(schema))
 fs.mkdirSync(folder, { recursive: true })
