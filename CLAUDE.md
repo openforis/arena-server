@@ -35,7 +35,7 @@ Arena Server is a Node.js/Express/PostgreSQL backend service library for the Ope
 - `npm run dbmigrate:create -- --name=migration-name` - Create new migration for `public` schema
 - `npm run dbmigrate:create -- --name=migration-name --schema=survey` - Create migration for `survey` schema
 - Migrations run automatically on server startup (unless `DISABLE_DB_MIGRATIONS=true`)
-- Migration files: `src/db/dbMigrator/migration/{schema}/migrations/sql/`
+- Migration files: one SQL file per migration in `src/db/dbMigrator/migration/{public|survey}/<timestamp>-<name>.sql` (no down migrations)
 
 ## Architecture
 
@@ -56,7 +56,7 @@ Arena Server is a Node.js/Express/PostgreSQL backend service library for the Ope
 - SSL support with `PGSSL` and `PGSSL_ALLOW_UNAUTHORIZED` env vars
 - Automatic timestamp conversion to UTC
 - Two schemas: `public` (users, auth, surveys) and `survey` (survey-specific data)
-- `DBMigrator` handles schema migrations automatically on startup
+- `DBMigrator` handles schema migrations automatically on startup: a small runner (`migrationRunner.ts`, no db-migrate) applies the pending SQL files in name order, one transaction each, recording them in the `migrations` table of each schema, under a Postgres advisory lock
 - `SqlSelectBuilder` provides query building utilities
 
 **Repository Pattern** (`src/repository/`)

@@ -1,1 +1,0 @@
--- Nothing to restore: the node hierarchy is rebuilt from parent_uuid when reading the nodes.

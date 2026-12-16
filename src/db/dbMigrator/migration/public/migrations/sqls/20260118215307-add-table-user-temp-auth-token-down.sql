@@ -1,1 +1,0 @@
-DROP TABLE IF EXISTS user_temp_auth_token;
