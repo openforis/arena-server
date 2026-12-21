@@ -28,12 +28,13 @@ import { WebSocketEvent, WebSocketServer } from '../../webSocket'
 
 const logger = new Logger('AuthAPI')
 
+// removes the current survey and its prefs (a new user object: the given one is not changed)
 export const deletePrefSurvey = (user: ArenaUser): ArenaUser => {
-  const surveyId = user.prefs?.surveys?.current
+  const surveys = user.prefs?.surveys
+  const surveyId = surveys?.current
   if (!surveyId) return user
-  const _user: ArenaUser = { ...user }
-  delete _user.prefs?.surveys?.[surveyId]
-  return _user
+  const { current: _current, [surveyId]: _surveyPrefs, ...otherSurveys } = surveys
+  return { ...user, prefs: { ...user.prefs, surveys: otherSurveys } }
 }
 
 const isSurveyDataMigrationPending = async (surveyId: number): Promise<boolean> => {

@@ -67,8 +67,9 @@ const loginTests = (): void =>
           .send(userWithoutRoles)
           .expect(200)
         expect(body.survey).not.toBeDefined()
-        // the survey pref is removed
+        // the survey pref is removed, and it is no longer the current one
         expect(body.user.prefs?.surveys?.[surveyId]).not.toBeDefined()
+        expect(body.user.prefs?.surveys?.current).not.toBeDefined()
       } finally {
         await DB.none('DELETE FROM survey WHERE id = $1', [surveyId])
       }

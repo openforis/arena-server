@@ -2,11 +2,11 @@ import { BaseProtocol, DB, DBs, SqlDeleteBuilder, TableUserTempAuthToken } from 
 import { UserTempAuthTokenStored } from '../../model'
 
 /**
- * Deletes a temporary auth token by its hash.
+ * Deletes a temporary auth token by its hash, if it is not expired.
  *
  * @param tokenHash - Hash of the token to delete
  * @param client - Database client
- * @return The deleted UserTempAuthTokenStored or null if not found
+ * @return The deleted UserTempAuthTokenStored or null if not found or expired
  */
 export const deleteByTokenHash = (
   tokenHash: string,
@@ -14,13 +14,11 @@ export const deleteByTokenHash = (
 ): Promise<UserTempAuthTokenStored | null> => {
   const table = new TableUserTempAuthToken()
 
-  const values = { [table.tokenHash.columnName]: tokenHash }
-
   const sql = new SqlDeleteBuilder()
     .deleteFrom(table)
-    .where(values)
+    .whereRaw(`${table.tokenHash} = $/tokenHash/ AND ${table.dateExpiresAt} > NOW()`)
     .returning(...table.columns)
     .build()
 
-  return client.oneOrNone(sql, values, (row) => DBs.transformCallback({ row }))
+  return client.oneOrNone(sql, { tokenHash }, (row) => DBs.transformCallback({ row }))
 }
