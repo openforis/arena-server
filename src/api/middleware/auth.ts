@@ -162,7 +162,7 @@ const requireDownloadToken = (req: Request, res: Response, next: NextFunction) =
  */
 export const getRequestSurvey = (res: Response, surveyId: number | string): ArenaSurvey | undefined => {
   const survey: ArenaSurvey | undefined = res.locals.survey
-  return survey && survey.id === Number(surveyId) ? survey : undefined
+  return survey?.id === Number(surveyId) ? survey : undefined
 }
 
 export const ApiAuthMiddleware = {

@@ -18,10 +18,14 @@ import {
 import { Logger } from '../../log'
 import { User2FADevice } from '../../model'
 import { ProcessEnv } from '../../processEnv'
-import { SurveyRepository } from '../../repository'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
 import { ExpressInitializer, ServerServiceType } from '../../server'
-import { SurveyDataMigrationService, UserTempAuthTokenService, User2FAService } from '../../service'
+import {
+  SurveyDataMigrationService,
+  SurveyServiceServer,
+  UserTempAuthTokenService,
+  User2FAService,
+} from '../../service'
 import { recordUserSignIn } from '../../service/userAccess'
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
@@ -51,8 +55,8 @@ const fetchCurrentSurvey = async (options: { user: ArenaUser; surveyId: number }
   const { user, surveyId } = options
   const surveyService = ServiceRegistry.getInstance().getService(ServiceType.survey) as ArenaSurveyService
   try {
-    // permissions depend only on the survey info: the survey is loaded only once, as draft for editors
-    const surveyInfo = await SurveyRepository.get({ surveyId })
+    // permissions depend only on the survey info (no node defs): the full survey is loaded only once, as draft for editors
+    const surveyInfo = await SurveyServiceServer.get({ surveyId })
     // the current survey pref can point to any survey: a survey the user cannot view is handled as not found
     if (!Authorizer.canViewSurvey(user, surveyInfo)) return null
     const canEdit = Authorizer.canEditSurvey(user, surveyInfo)
