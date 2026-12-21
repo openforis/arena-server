@@ -154,6 +154,12 @@ export class ClusterBus {
     const event = envelope.inline ? envelope.event : await WsRelayMessageRepository.getById(envelope.relayMessageId)
     if (!event) return
 
-    ClusterBus.handlers.forEach((handler) => handler(event as ClusterEvent))
+    for (const handler of ClusterBus.handlers) {
+      try {
+        handler(event as ClusterEvent)
+      } catch (error) {
+        ClusterBus.logger.error(`error handling cluster event: ${error}`)
+      }
+    }
   }
 }

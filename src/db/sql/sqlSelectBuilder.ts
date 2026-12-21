@@ -59,7 +59,7 @@ export class SqlSelectBuilder extends SqlBuilder {
     if (Objects.isEmpty(this._select) || Objects.isEmpty(this._from))
       throw new Error(`missingParams, ${this._select}, ${this._from}`)
 
-    const parts: Array<string> = [`SELECT ${this._select.join(', ')}`, `FROM ${this._from.join(' ')}`]
+    const parts: Array<string> = [`SELECT ${this._select.join(', ')}`, `FROM ${this._from.join(', ')}`]
 
     if (!Objects.isEmpty(this._join)) {
       parts.push(`${this._join.map((join) => join.build()).join(' ')}`)
@@ -73,10 +73,10 @@ export class SqlSelectBuilder extends SqlBuilder {
     if (!Objects.isEmpty(this._orderBy)) {
       parts.push(`ORDER BY ${this._orderBy.join(', ')}`)
     }
-    if (this._offset) {
+    if (this._offset !== null) {
       parts.push(`OFFSET ${this._offset}`)
     }
-    if (this._limit) {
+    if (this._limit !== null) {
       parts.push(`LIMIT ${this._limit}`)
     }
     return parts.join(' ')

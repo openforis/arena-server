@@ -4,6 +4,7 @@ import {
   CategoryItems,
   LanguageCode,
   ArenaNodeDefBoolean,
+  ArenaNodeDefCode,
   ArenaNodeDefCoordinate,
   ArenaNodeDefEntity,
   NodeDefEntityRenderType,
@@ -12,8 +13,10 @@ import {
   RecordNodes,
   RecordNodeValueFormatter,
   RecordNodeValues,
+  Records,
   Objects,
   Strings,
+  Surveys,
   Taxa,
   ArenaAnyNodeDef,
 } from '@openforis/arena-core'
@@ -118,3 +121,37 @@ export const isNodeFilled = (node?: ArenaRecordNode): node is ArenaRecordNode =>
 
 export const getIsTableLayout = (entityDef: ArenaNodeDefEntity, cycle: string): boolean =>
   NodeDefs.getLayoutRenderType(cycle)(entityDef) === NodeDefEntityRenderType.table
+
+export const isCodeCheckboxLayout = (codeDef: ArenaNodeDefCode, cycle: string): boolean =>
+  NodeDefs.getLayoutRenderType(cycle)(codeDef) === 'checkbox'
+
+const getParentCodeItemUuid = (
+  codeDef: ArenaNodeDefCode,
+  context: RenderContext,
+  node?: ArenaRecordNode
+): string | undefined => {
+  const { record } = context
+  if (!record || !node || !NodeDefs.getParentCodeDefUuid(codeDef)) return undefined
+  const parentEntity = Records.getParent(node)(record)
+  const parentCodeNode = parentEntity ? Records.getParentCodeAttribute(parentEntity, codeDef)(record) : undefined
+  return parentCodeNode ? RecordNodeValues.getItemUuid(parentCodeNode) : undefined
+}
+
+/**
+ * Returns the items of a code attribute: with a record, only the children of the item selected in its parent code
+ * attribute; otherwise all the items of its category level.
+ */
+export const getCodeAttributeItems = (
+  codeDef: ArenaNodeDefCode,
+  context: RenderContext,
+  node?: ArenaRecordNode
+): ArenaCategoryItem[] => {
+  const { survey } = context
+  if (!survey.refData) return []
+  const categoryUuid = NodeDefs.getCategoryUuid(codeDef)
+  const parentItemUuid = getParentCodeItemUuid(codeDef, context, node)
+  if (categoryUuid && parentItemUuid) {
+    return Surveys.getCategoryItems({ survey, categoryUuid, parentItemUuid })
+  }
+  return Surveys.getCategoryItemsByNodeDef({ survey, nodeDef: codeDef })
+}

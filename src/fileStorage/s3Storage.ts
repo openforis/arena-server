@@ -100,15 +100,22 @@ export class S3Storage {
     for (let i = 0; i < keys.length; i += deleteObjectsBatchSize) {
       batches.push(keys.slice(i, i + deleteObjectsBatchSize))
     }
-    await Promise.all(
+    const responses = await Promise.all(
       batches.map((batch) =>
         this.client.send(
           new DeleteObjectsCommand({
             Bucket: this.options.bucketName,
-            Delete: { Objects: batch.map((key) => ({ Key: key })) },
+            // only the keys that could not be deleted are returned
+            Delete: { Objects: batch.map((key) => ({ Key: key })), Quiet: true },
           })
         )
       )
     )
+    // DeleteObjects succeeds even when some keys could not be deleted
+    const errors = responses.flatMap((response) => response.Errors ?? [])
+    if (errors.length > 0) {
+      const errorsSummary = errors.map(({ Key, Code, Message }) => `${Key}: ${Code} ${Message}`).join(', ')
+      throw new Error(`error deleting ${errors.length} file(s) from S3: ${errorsSummary}`)
+    }
   }
 }

@@ -4,7 +4,7 @@ import type {
   ArenaNodeDefCoordinate,
   ArenaNodeDefTaxon,
 } from '@openforis/arena-core'
-import { NodeDefs, NodeDefType, RecordNodeValues, Surveys, Taxa } from '@openforis/arena-core'
+import { NodeDefs, NodeDefType, RecordNodeValues, Taxa } from '@openforis/arena-core'
 
 import type { GridRow, SurveyDocRenderer } from '../docExport/SurveyDocRenderer'
 import {
@@ -13,8 +13,10 @@ import {
   formatNodeValue,
   getBooleanValueLabel,
   getCategoryItemLabel,
+  getCodeAttributeItems,
   getCoordinateLabelByField,
   getValueFields,
+  isCodeCheckboxLayout,
   isNodeBlank,
   isNodeFilled,
   label,
@@ -151,11 +153,11 @@ export class PdfSurveyDocRenderer implements SurveyDocRenderer<PdfElement> {
     node: AttributeRendererArgs['node']
   }): PdfElement[] {
     const lbl = label(nodeDef, context.lang)
-    const { survey, lang } = context
-    const items = survey.refData ? Surveys.getCategoryItemsByNodeDef({ survey, nodeDef }) : []
+    const { lang, cycle } = context
+    const items = getCodeAttributeItems(nodeDef, context, node)
 
     const selectedItemUuid = node ? RecordNodeValues.getItemUuid(node) : undefined
-    const showAsCheckboxes = items.length > 0 && items.length <= 8
+    const showAsCheckboxes = items.length > 0 && (isCodeCheckboxLayout(nodeDef, cycle) || items.length <= 8)
 
     if (showAsCheckboxes) {
       return [

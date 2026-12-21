@@ -65,8 +65,19 @@ const getContentBottom = (doc: PDFKit.PDFDocument): number => doc.page.height - 
 
 const getContentTop = (doc: PDFKit.PDFDocument): number => doc.page.margins.top
 
+const estimateElementsHeight = (elements: PdfElement[]): number =>
+  elements.reduce((sum, elem) => sum + estimateElementHeight(elem), 0)
+
+const estimateGridRowHeight = (el: Extract<PdfElement, { kind: 'gridRow' }>): number =>
+  Math.max(TABLE_ROW_HEIGHT, ...el.cells.map((cell) => estimateElementsHeight(cell.content)))
+
 const estimateElementHeight = (el: PdfElement): number => {
   switch (el.kind) {
+    case 'table':
+      // header and at least one (empty) row
+      return (Math.max(el.rows.length, 1) + 1) * TABLE_ROW_HEIGHT
+    case 'gridRow':
+      return estimateGridRowHeight(el)
     case 'image':
       return el.height + 24
     case 'heading':
@@ -192,10 +203,17 @@ const renderImage = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 'i
   doc.moveDown(0.3)
 }
 
-const drawTableRow = (doc: PDFKit.PDFDocument, values: string[], y: number, bold: boolean, colWidth: number): void => {
+const drawTableRow = (
+  doc: PDFKit.PDFDocument,
+  values: string[],
+  y: number,
+  bold: boolean,
+  colWidth: number,
+  x0: number
+): void => {
   doc.font(bold ? FONT_BOLD : FONT_NORMAL).fontSize(9)
   values.forEach((val, i) => {
-    const x = MARGIN + i * colWidth
+    const x = x0 + i * colWidth
     doc.rect(x, y, colWidth, TABLE_ROW_HEIGHT).stroke()
     doc.text(val, x + TABLE_CELL_PAD, y + TABLE_CELL_PAD, {
       width: colWidth - TABLE_CELL_PAD * 2,
@@ -206,21 +224,31 @@ const drawTableRow = (doc: PDFKit.PDFDocument, values: string[], y: number, bold
   })
 }
 
-const renderTable = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 'table' }>): void => {
+const renderTable = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 'table' }>, cell?: CellOpts): void => {
   if (el.headers.length === 0) return
-  const colWidth = contentWidthOf(doc) / el.headers.length
+  const x0 = cell?.x ?? MARGIN
+  const colWidth = (cell?.width ?? contentWidthOf(doc)) / el.headers.length
 
   let y = doc.y
-  drawTableRow(doc, el.headers, y, true, colWidth)
-  y += TABLE_ROW_HEIGHT
+  const drawHeaderRow = (): void => {
+    drawTableRow(doc, el.headers, y, true, colWidth, x0)
+    y += TABLE_ROW_HEIGHT
+  }
+  // the header must be followed by at least one row on the same page
+  if (y + 2 * TABLE_ROW_HEIGHT > getContentBottom(doc)) {
+    addPageSameSize(doc)
+    y = getContentTop(doc)
+  }
+  drawHeaderRow()
 
   const displayRows = el.rows.length > 0 ? el.rows : [el.headers.map(() => '')]
   for (const row of displayRows) {
     if (y + TABLE_ROW_HEIGHT > getContentBottom(doc)) {
       addPageSameSize(doc)
       y = getContentTop(doc)
+      drawHeaderRow()
     }
-    drawTableRow(doc, row, y, false, colWidth)
+    drawTableRow(doc, row, y, false, colWidth, x0)
     y += TABLE_ROW_HEIGHT
   }
   doc.y = y
@@ -231,13 +259,15 @@ const renderTable = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 't
 // eslint-disable-next-line prefer-const
 let serializeElement: (doc: PDFKit.PDFDocument, el: PdfElement, cell?: CellOpts) => void
 
-const renderGridRow = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 'gridRow' }>): void => {
+const renderGridRow = (
+  doc: PDFKit.PDFDocument,
+  el: Extract<PdfElement, { kind: 'gridRow' }>,
+  parentCell?: CellOpts
+): void => {
   const { cells, columnCount } = el
-  const baseColWidth = contentWidthOf(doc) / columnCount
-  const estimatedRowHeight = Math.max(
-    TABLE_ROW_HEIGHT,
-    ...cells.map((cell) => cell.content.reduce((sum, elem) => sum + estimateElementHeight(elem), 0))
-  )
+  const x0 = parentCell?.x ?? MARGIN
+  const baseColWidth = (parentCell?.width ?? contentWidthOf(doc)) / columnCount
+  const estimatedRowHeight = estimateGridRowHeight(el)
 
   // If the row cannot fit on the current page, start it on a fresh page so cells stay
   // aligned horizontally instead of each cell landing on its own page.
@@ -250,7 +280,7 @@ const renderGridRow = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 
   let pageBreakOccurred = false
 
   for (const cell of cells) {
-    const colX = MARGIN + baseColWidth * cell.columnIndex
+    const colX = x0 + baseColWidth * cell.columnIndex
     const cellContentWidth = Math.max(40, baseColWidth * cell.colSpan - GRID_CELL_PAD)
     doc.y = pageBreakOccurred ? maxEndY : rowStartY
     for (const elem of cell.content) {
@@ -286,9 +316,9 @@ serializeElement = (doc: PDFKit.PDFDocument, el: PdfElement, cell?: CellOpts): v
     case 'image':
       return renderImage(doc, el, cell)
     case 'table':
-      return renderTable(doc, el)
+      return renderTable(doc, el, cell)
     case 'gridRow':
-      return renderGridRow(doc, el)
+      return renderGridRow(doc, el, cell)
     case 'spacer':
       doc.moveDown(0.5)
   }
@@ -358,7 +388,11 @@ const generateSurveyPdf = async (options: SurveyPdfOptions): Promise<SurveyPdfRe
   const firstOrientation = sections[0]?.orientation ?? options.orientation ?? 'portrait'
   const orientations = sections.length > 0 ? sections.map((s) => s.orientation) : [firstOrientation]
   const maxContentWidth = Math.max(...orientations.map((o) => contentWidthFor(o)))
-  const { headerImage, footerImage } = await fetchSurveyDocImages(options, { maxWidth: maxContentWidth })
+  // PDFKit supports only PNG and JPEG images
+  const { headerImage, footerImage } = await fetchSurveyDocImages(options, {
+    maxWidth: maxContentWidth,
+    allowedTypes: ['png', 'jpg'],
+  })
   const headerOnFirstPageOnly = isHeaderOnFirstPageOnly(options)
 
   const headerHeight = headerImage?.height ?? 0

@@ -40,4 +40,16 @@ describe('SqlUpdateBuilder builds correct:', () => {
 
     expect(sql).toBe(`${update} ${set} ${where} ${returning}`)
   })
+
+  test('update+set+where with multiple conditions', async () => {
+    const table = new TableUser()
+
+    const sql = new SqlUpdateBuilder()
+      .update(table)
+      .set(table.prefs, `${table.prefs} || $1::jsonb`)
+      .where(`${table.uuid} = $2`, `${table.status} = $3`)
+      .build()
+
+    expect(sql).toBe(`${update} ${set} ${where} AND _u.status = $3`)
+  })
 })
