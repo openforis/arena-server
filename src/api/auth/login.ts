@@ -19,8 +19,9 @@ import { Logger } from '../../log'
 import { User2FADevice } from '../../model'
 import { ProcessEnv } from '../../processEnv'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
-import { ExpressInitializer, ServerServiceType } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import {
+  ServerServiceType,
   SurveyDataMigrationService,
   SurveyServiceServer,
   UserTempAuthTokenService,

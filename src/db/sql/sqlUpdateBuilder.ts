@@ -1,7 +1,7 @@
 import { Objects } from '@openforis/arena-core'
 import { SqlBuilder } from './sqlBuilder'
-import { Table } from '../table'
-import { Column } from '../column'
+import type { Table } from '../table'
+import type { Column } from '../column'
 
 type SetType = { column: Column | string; value: string }
 

@@ -219,4 +219,9 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
   },
 }
 
-export { jwtExpiresMs, jwtRefreshTokenExpireMs, jwtRefreshTokenMobileExpireMs } from './userAuthTokenServiceConstants'
+export {
+  jwtAlgorithms,
+  jwtExpiresMs,
+  jwtRefreshTokenExpireMs,
+  jwtRefreshTokenMobileExpireMs,
+} from './userAuthTokenServiceConstants'

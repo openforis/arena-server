@@ -6,9 +6,9 @@ import { ServiceRegistry, ServiceType, ArenaUser, ArenaUserService, Users, UUIDs
 import { Logger } from '../../log'
 import { AuthProviderWithSecret, ExternalIdentity } from '../../model'
 import { NodeEnv, ProcessEnv } from '../../processEnv'
-import { ExpressInitializer, ServerServiceType } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
-import { AuthProviderService, User2FAService } from '../../service'
+import { AuthProviderService, User2FAService, ServerServiceType } from '../../service'
 import {
   ExternalLoginErrorKeys,
   ExternalLoginFlow,

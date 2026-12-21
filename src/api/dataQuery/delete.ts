@@ -2,9 +2,8 @@ import { Express } from 'express'
 
 import { ServiceRegistry } from '@openforis/arena-core'
 
-import { ExpressInitializer } from '../../server'
-import { ServerServiceType } from '../../server/arenaServer/serverServiceType'
-import { DataQueryService } from '../../service'
+import type { ExpressInitializer } from '../../server/expressInitializer'
+import { DataQueryService, ServerServiceType } from '../../service'
 import { Requests } from '../../utils'
 
 import { ApiEndpoint } from '../endpoint'

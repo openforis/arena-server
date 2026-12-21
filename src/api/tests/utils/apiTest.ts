@@ -1,7 +1,7 @@
 import request, { Test } from 'supertest'
 
 import TestAgent from 'supertest/lib/agent'
-import { ArenaApp } from '../../../server'
+import type { ArenaApp } from '../../../server/arenaApp'
 import { ApiEndpoint } from '../../endpoint'
 import { mockUser } from '../mock/user'
 

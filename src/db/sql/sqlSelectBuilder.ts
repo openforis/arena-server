@@ -1,9 +1,9 @@
 import { Objects } from '@openforis/arena-core'
 
-import { Column } from '../column'
-import { Table } from '../table'
+import type { Column } from '../column'
+import type { Table } from '../table'
 import { SqlBuilder } from './sqlBuilder'
-import { SqlJoinBuilder } from './sqlJoinBuilder'
+import type { SqlJoinBuilder } from './sqlJoinBuilder'
 
 export class SqlSelectBuilder extends SqlBuilder {
   private readonly _select: Array<Column | string> = []

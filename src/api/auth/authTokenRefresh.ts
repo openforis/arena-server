@@ -1,6 +1,6 @@
 import { ServiceRegistry, ServiceType, ArenaUserAuthTokenService } from '@openforis/arena-core'
 
-import { ExpressInitializer } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { ApiEndpoint } from '../endpoint'
 import { extractRefreshTokenProps, jwtRefreshTokenCookieName, setRefreshTokenCookie } from './authApiCommon'
 

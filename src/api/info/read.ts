@@ -4,7 +4,7 @@ import { ArenaAppInfo } from '@openforis/arena-core'
 
 import { ArenaServerConstants } from '../../model'
 import { ProcessEnv } from '../../processEnv'
-import { ExpressInitializer } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { ApiEndpoint } from '../endpoint'
 
 export const InfoRead: ExpressInitializer = {

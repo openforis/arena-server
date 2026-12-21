@@ -16,10 +16,9 @@ import {
 
 import { Logger } from '../../log'
 import { ProcessEnv } from '../../processEnv'
-import { ExpressInitializer } from '../expressInitializer'
+import type { ExpressInitializer } from '../expressInitializer'
 
-import { isAccessTokenPayload } from '../../service/userAuthToken'
-import { jwtAlgorithms } from '../../service/userAuthToken/userAuthTokenServiceConstants'
+import { isAccessTokenPayload, jwtAlgorithms } from '../../service/userAuthToken'
 
 const logger = new Logger('AuthenticationMiddleware')
 

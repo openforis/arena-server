@@ -9,12 +9,12 @@ import {
 } from '@openforis/arena-core'
 
 import { ClusterBus, ClusterEvent, runWithClusterLock } from '../clusterBus'
-import { ConnectedSocketRepository } from '../repository'
+import { ConnectedSocketService } from '../service'
 import { isAccessTokenPayload } from '../service/userAuthToken'
 import { recordUserAppUsage, sanitizeAppInfo, UserAppUsageType } from '../service/userAccess'
 import { Logger } from '../log'
 import { ProcessEnv } from '../processEnv'
-import { ArenaApp } from '../server'
+import type { ArenaApp } from '../server/arenaApp'
 import { getClientIpAddress } from '../utils'
 import { WebSocketEvent } from './event'
 
@@ -132,7 +132,7 @@ export class WebSocketServer {
     WebSocketServer.socketServer = null
 
     try {
-      await ConnectedSocketRepository.removeMany(socketIds)
+      await ConnectedSocketService.unregisterMany(socketIds)
     } catch (error) {
       WebSocketServer.logger.error(`error removing connected_socket rows on shutdown: ${error}`)
     }
@@ -176,7 +176,7 @@ export class WebSocketServer {
 
   static async isSocketConnected(socketId: string): Promise<boolean> {
     if (WebSocketServer.socketsById.has(socketId)) return true
-    return ConnectedSocketRepository.exists(socketId)
+    return ConnectedSocketService.isConnected(socketId)
   }
 
   private static readonly onClusterEvent = (event: ClusterEvent): void => {
@@ -201,7 +201,7 @@ export class WebSocketServer {
     socketIds?.add(socket.id)
 
     const appInfo = sanitizeAppInfo(socket.handshake.auth?.appInfo)
-    ConnectedSocketRepository.upsert({ socketId: socket.id, userUuid, appInfo }).catch((error) =>
+    ConnectedSocketService.register({ socketId: socket.id, userUuid, appInfo }).catch((error) =>
       WebSocketServer.logger.error(`error persisting connected socket ${socket.id}: ${error}`)
     )
   }
@@ -221,7 +221,7 @@ export class WebSocketServer {
     // on shutdown the rows of all the sockets are removed at once
     if (WebSocketServer.shuttingDown) return
 
-    ConnectedSocketRepository.remove(socketId).catch((error) =>
+    ConnectedSocketService.unregister(socketId).catch((error) =>
       WebSocketServer.logger.error(`error removing connected socket ${socketId}: ${error}`)
     )
   }
@@ -230,7 +230,7 @@ export class WebSocketServer {
     WebSocketServer.heartbeatInterval = setInterval(() => {
       const socketIds = Array.from(WebSocketServer.socketsById.keys())
       if (socketIds.length === 0) return
-      ConnectedSocketRepository.touchMany(socketIds).catch((error) =>
+      ConnectedSocketService.touchMany(socketIds).catch((error) =>
         WebSocketServer.logger.error(`error sending heartbeat: ${error}`)
       )
     }, HEARTBEAT_INTERVAL_MS)
@@ -240,7 +240,7 @@ export class WebSocketServer {
       runWithClusterLock({
         lockName: TTL_SWEEP_LOCK_NAME,
         fn: async () => {
-          const deletedCount = await ConnectedSocketRepository.deleteStale(CONNECTED_SOCKET_STALE_AFTER_MS)
+          const deletedCount = await ConnectedSocketService.deleteStale(CONNECTED_SOCKET_STALE_AFTER_MS)
           if (deletedCount > 0) {
             WebSocketServer.logger.debug(`pruned ${deletedCount} stale connected_socket row(s)`)
           }

@@ -18,7 +18,7 @@ import {
   UserExternalIdentityRepository,
   UserRepository,
 } from '../../repository'
-import { ServerError, ServerErrorCode } from '../../server/error'
+import { ServerError, ServerErrorCode } from '../../utils'
 import { getIssuer, withDefaults } from './authProviderDefaults'
 import { AuthProviderValidationErrors, validateAuthProvider } from './authProviderValidator'
 import { getEnvAuthProviders } from './envAuthProviders'

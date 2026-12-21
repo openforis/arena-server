@@ -1,6 +1,6 @@
 import { Express } from 'express'
 
-import { ExpressInitializer } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { AuthLogin } from './login'
 import { AuthTokenRefresh } from './authTokenRefresh'
 import { AuthTempToken } from './authTempToken'

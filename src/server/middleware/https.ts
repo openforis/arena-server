@@ -2,7 +2,7 @@ import { Express } from 'express'
 
 import { Requests } from '../../utils'
 import { Logger } from '../../log'
-import { ExpressInitializer } from '../expressInitializer'
+import type { ExpressInitializer } from '../expressInitializer'
 
 const logger: Logger = new Logger('Https Middleware')
 

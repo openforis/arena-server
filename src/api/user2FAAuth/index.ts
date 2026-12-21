@@ -3,9 +3,9 @@ import { Express, Request, Response } from 'express'
 import { ServiceRegistry, ArenaUser } from '@openforis/arena-core'
 
 import { ProcessEnv } from '../../processEnv'
-import { ExpressInitializer, ServerServiceType } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
-import { User2FAService, User2FAServiceErrorMessageKeys } from '../../service'
+import { User2FAService, User2FAServiceErrorMessageKeys, ServerServiceType } from '../../service'
 import { Requests, Responses } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
 

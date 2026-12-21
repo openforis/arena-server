@@ -12,8 +12,7 @@ import {
   Users,
   ArenaUserService,
 } from '@openforis/arena-core'
-import { UnauthorizedError } from '../../server/error'
-import { Requests } from '../../utils'
+import { Requests, UnauthorizedError } from '../../utils'
 import { jwtDownloadTokenParamName } from '../auth/authApiCommon'
 
 type PermissionFn = (user: ArenaUser, ...args: Array<any>) => boolean

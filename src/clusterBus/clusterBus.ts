@@ -1,6 +1,6 @@
 import { DB } from '../db'
 import { Logger } from '../log'
-import { WsRelayMessageRepository } from '../repository'
+import { WsRelayMessageService } from '../service'
 import { runWithClusterLock } from './clusterLock'
 import { ClusterEvent, ClusterEventHandler } from './types'
 
@@ -57,7 +57,7 @@ export class ClusterBus {
       runWithClusterLock({
         lockName: RELAY_MESSAGE_SWEEP_LOCK_NAME,
         fn: async () => {
-          await WsRelayMessageRepository.deleteExpired(RELAY_MESSAGE_TTL_MS)
+          await WsRelayMessageService.deleteExpired(RELAY_MESSAGE_TTL_MS)
         },
       }).catch((error) => ClusterBus.logger.error(`error running ws_relay_message TTL sweep: ${error}`))
     }, RELAY_MESSAGE_SWEEP_INTERVAL_MS)
@@ -139,7 +139,7 @@ export class ClusterBus {
       const envelope: Envelope =
         Buffer.byteLength(serializedEvent, 'utf8') <= NOTIFY_PAYLOAD_SAFE_THRESHOLD_BYTES
           ? { inline: true, event }
-          : { inline: false, relayMessageId: await WsRelayMessageRepository.insert(event) }
+          : { inline: false, relayMessageId: await WsRelayMessageService.insert(event) }
 
       await DB.query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify(envelope)])
     } catch (error) {
@@ -151,7 +151,7 @@ export class ClusterBus {
     if (!msg.payload) return
 
     const envelope: Envelope = JSON.parse(msg.payload)
-    const event = envelope.inline ? envelope.event : await WsRelayMessageRepository.getById(envelope.relayMessageId)
+    const event = envelope.inline ? envelope.event : await WsRelayMessageService.getById(envelope.relayMessageId)
     if (!event) return
 
     for (const handler of ClusterBus.handlers) {
