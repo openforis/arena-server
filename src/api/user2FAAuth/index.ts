@@ -2,7 +2,9 @@ import { Express, Request, Response } from 'express'
 
 import { ServiceRegistry, ArenaUser } from '@openforis/arena-core'
 
+import { ProcessEnv } from '../../processEnv'
 import { ExpressInitializer, ServerServiceType } from '../../server'
+import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
 import { User2FAService, User2FAServiceErrorMessageKeys } from '../../service'
 import { Requests, Responses } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
@@ -19,8 +21,26 @@ const checkDeviceUuid = (req: Request, res: Response): boolean => {
   return true
 }
 
+/**
+ * When the user has enabled devices, removing them requires a valid 2FA code (TOTP or backup code).
+ * Sends the error response and returns false if the code is missing or not valid.
+ */
+const checkTwoFactorToken = async (req: Request, res: Response, userUuid: string): Promise<boolean> => {
+  const service = getUser2FAService()
+  if (!(await service.hasEnabledDevices({ userUuid }))) return true
+  const { twoFactorToken } = Requests.getParams(req)
+  if (typeof twoFactorToken === 'string' && (await service.verifyLogin({ userUuid, token: twoFactorToken }))) {
+    return true
+  }
+  res.status(401).json({ message: User2FAServiceErrorMessageKeys.invalidVerificationCode })
+  return false
+}
+
 export const User2FAAuthApi: ExpressInitializer = {
   init: (express: Express): void => {
+    // failed 2FA code checks are limited like failed logins
+    const twoFactorRateLimiters = ProcessEnv.loginRateLimitEnabled ? createLoginRateLimiters() : []
+
     // GET /api/2fa/devices - Get all 2FA devices for the current user
     express.get(ApiEndpoint.user2FAAuth.devices(), async (req: Request, res: Response) => {
       try {
@@ -109,32 +129,42 @@ export const User2FAAuthApi: ExpressInitializer = {
     })
 
     // DELETE /api/2fa/device/:deviceUuid/remove - Remove a 2FA device
-    express.delete(ApiEndpoint.user2FAAuth.removeDevice(), async (req: Request, res: Response) => {
-      try {
-        const user: ArenaUser = Requests.getUser(req)
-        const { deviceUuid } = Requests.getParams(req)
+    express.delete(
+      ApiEndpoint.user2FAAuth.removeDevice(),
+      ...twoFactorRateLimiters,
+      async (req: Request, res: Response) => {
+        try {
+          const user: ArenaUser = Requests.getUser(req)
+          const { deviceUuid } = Requests.getParams(req)
 
-        if (!checkDeviceUuid(req, res)) return
+          if (!checkDeviceUuid(req, res)) return
+          if (!(await checkTwoFactorToken(req, res, user.uuid))) return
 
-        const service = getUser2FAService()
-        await service.removeDevice({ deviceUuid, userUuid: user.uuid })
-        return res.json({ success: true })
-      } catch (error: any) {
-        return Responses.sendError(res, error)
+          const service = getUser2FAService()
+          await service.removeDevice({ deviceUuid, userUuid: user.uuid })
+          return res.json({ success: true })
+        } catch (error: any) {
+          return Responses.sendError(res, error)
+        }
       }
-    })
+    )
 
     // POST /api/2fa/devices/disable-all - Disable all 2FA devices
-    express.post(ApiEndpoint.user2FAAuth.disableAll(), async (req: Request, res: Response) => {
-      try {
-        const user: ArenaUser = Requests.getUser(req)
-        const service = getUser2FAService()
-        await service.disableAll({ userUuid: user.uuid })
-        return res.json({ success: true })
-      } catch (error: any) {
-        return Responses.sendError(res, error)
+    express.post(
+      ApiEndpoint.user2FAAuth.disableAll(),
+      ...twoFactorRateLimiters,
+      async (req: Request, res: Response) => {
+        try {
+          const user: ArenaUser = Requests.getUser(req)
+          if (!(await checkTwoFactorToken(req, res, user.uuid))) return
+          const service = getUser2FAService()
+          await service.disableAll({ userUuid: user.uuid })
+          return res.json({ success: true })
+        } catch (error: any) {
+          return Responses.sendError(res, error)
+        }
       }
-    })
+    )
 
     // POST /api/2fa/device/:deviceUuid/regenerate-backup-codes - Regenerate backup codes for a device
     express.post(ApiEndpoint.user2FAAuth.regenerateBackupCodes(), async (req: Request, res: Response) => {

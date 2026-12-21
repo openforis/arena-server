@@ -28,6 +28,10 @@ export class ApiTest {
     return this.withAuthToken(this.agent.post(url).set('Accept', 'application/json'))
   }
 
+  public delete(url: string): Test {
+    return this.withAuthToken(this.agent.delete(url).set('Accept', 'application/json'))
+  }
+
   // request without the Accept header and the auth token (e.g. browser navigations)
   public getRaw(url: string): Test {
     return this.agent.get(url)

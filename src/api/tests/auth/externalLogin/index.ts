@@ -53,11 +53,14 @@ const getCookie = (res: Response, name: string): string | undefined =>
 const runFlow = async (params: {
   claims: Record<string, unknown>
   query?: Record<string, string>
+  // cookies sent to the start request (e.g. the ticket)
+  startCookies?: string[]
 }): Promise<{ location: string; callbackRes: Response }> => {
-  const { claims, query = {} } = params
+  const { claims, query = {}, startCookies = [] } = params
   mockProvider.setClaims(claims)
   const startRes = await globalThis.api
     .getRaw(`${ApiEndpoint.auth.externalLoginStart(providerId)}?${new URLSearchParams(query)}`)
+    .set('Cookie', startCookies)
     .expect(302)
   const flowCookie = getCookie(startRes, 'externalLoginFlow')
   expect(flowCookie).toBeDefined()
@@ -239,17 +242,36 @@ const externalLoginTests = (): void =>
 
     test('links an identity to the logged-in user', async () => {
       await globalThis.api.login()
-      const { body } = await globalThis.api
+      const ticketRes = await globalThis.api
         .post(ApiEndpoint.auth.externalLoginTicket(providerId))
         .send({ mode: 'link' })
         .expect(200)
+      expect(ticketRes.body).toEqual({ mode: 'link' })
+      const ticketCookie = getCookie(ticketRes, 'externalLoginTicket')
+      expect(ticketCookie).toBeDefined()
       // the user already has an identity of this provider: another one cannot be linked
       const { location } = await runFlow({
         claims: { sub: 'tester-2', email: mockUser.email, email_verified: true },
-        query: { ticket: body.ticket, returnTo: '/app/users/profile' },
+        query: { mode: 'link', returnTo: '/app/users/profile' },
+        startCookies: [ticketCookie!],
       })
       expect(location.startsWith('/app/users/profile?')).toBe(true)
       expect(getErrorKey(location)).toBe(ExternalLoginErrorKeys.providerAlreadyLinked)
+    })
+
+    test('does not start a link flow without the ticket cookie', async () => {
+      await globalThis.api.login()
+      const ticketRes = await globalThis.api
+        .post(ApiEndpoint.auth.externalLoginTicket(providerId))
+        .send({ mode: 'link' })
+        .expect(200)
+      const ticket = getCookie(ticketRes, 'externalLoginTicket')!.split('=')[1]
+      // a ticket in the query string is not accepted
+      const startRes = await globalThis.api
+        .getRaw(`${ApiEndpoint.auth.externalLoginStart(providerId)}?${new URLSearchParams({ mode: 'link', ticket })}`)
+        .expect(302)
+      expect(getErrorKey(startRes.headers.location)).toBe(ExternalLoginErrorKeys.providerNotAvailable)
+      expect(getCookie(startRes, 'externalLoginFlow')).toBeUndefined()
     })
 
     test('does not unlink the last sign-in method', async () => {
