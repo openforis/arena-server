@@ -113,6 +113,20 @@ describe('logFileS3Upload', () => {
     expect(deleteFilesMock).toHaveBeenCalledWith([staleFile.key])
   })
 
+  test('an upload error is caught (no unhandled rejection)', async () => {
+    await writeFile(path.join(logFolder, LOG_FILE_NAME), 'content')
+    putFileMock.mockRejectedValueOnce(new Error('S3 not reachable'))
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    jest.resetModules()
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- must re-require after resetModules() for a fresh module instance with mocks intact
+    const { startLogUploadPolling } = require('../logFileS3Upload')
+    await expect(startLogUploadPolling()).resolves.toBeUndefined()
+
+    expect(consoleErrorSpy).toHaveBeenCalledWith(expect.stringContaining('S3 not reachable'))
+    consoleErrorSpy.mockRestore()
+  })
+
   test('does not call deleteFiles when nothing is stale', async () => {
     process.env.LOG_RETENTION_DAYS = '30'
     listFilesMock.mockResolvedValue([{ key: `logs/instance-a/${LOG_FILE_NAME}`, lastModified: new Date() }])

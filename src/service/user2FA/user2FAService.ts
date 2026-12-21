@@ -54,17 +54,22 @@ const decryptSecret = (secret: string): string => {
 
 const isBcryptHash = (value: string): boolean => value.startsWith('$2')
 
-const hashBackupCodes = (codes: string[]): string[] => codes.map((code) => bcrypt.hashSync(code, backupCodeHashRounds))
+// TOTP codes are 6 digits; backup codes are 32 hex characters with dashes, so a token is never both
+const totpTokenRegExp = /^\d{6}$/
+
+// async: bcrypt is slow on purpose, the sync version would block the event loop
+const hashBackupCodes = (codes: string[]): Promise<string[]> =>
+  Promise.all(codes.map((code) => bcrypt.hash(code, backupCodeHashRounds)))
 
 const formatBackupCode = (code: string): string => {
   const chunks = code.match(/.{1,4}/g)
   return chunks ? chunks.join('-') : code
 }
 
-const normalizeBackupCodesAfterPlainMatch = (codes: string[], usedToken: string): string[] => {
+const normalizeBackupCodesAfterPlainMatch = async (codes: string[], usedToken: string): Promise<string[]> => {
   const remainingPlain = codes.filter((code) => !isBcryptHash(code) && code !== usedToken)
   const remainingHashed = codes.filter((code) => isBcryptHash(code))
-  return [...remainingHashed, ...hashBackupCodes(remainingPlain)]
+  return [...remainingHashed, ...(await hashBackupCodes(remainingPlain))]
 }
 
 const findAndConsumeBackupCode = async (
@@ -84,7 +89,7 @@ const findAndConsumeBackupCode = async (
     }
 
     if (code === token) {
-      return { matched: true, updatedCodes: normalizeBackupCodesAfterPlainMatch(codes, token) }
+      return { matched: true, updatedCodes: await normalizeBackupCodesAfterPlainMatch(codes, token) }
     }
   }
 
@@ -126,7 +131,7 @@ const generateBackupCodes = (): string[] => {
 const verifyTokenTimeStep = (options: { secret: string; token: string; afterTimeStep?: number }): number | null => {
   const { secret, token, afterTimeStep } = options
   // otplib throws on malformed tokens (e.g. a backup code that did not match): treat them as invalid
-  if (!/^\d{6}$/.test(token)) return null
+  if (!totpTokenRegExp.test(token)) return null
   const result = verifySync({
     secret,
     token,
@@ -159,7 +164,7 @@ const addDevice = async (options: {
 
   const { secret, otpAuthUrl } = generateSecret({ userEmail, deviceName })
   const backupCodes = generateBackupCodes()
-  const backupCodesHashed = hashBackupCodes(backupCodes)
+  const backupCodesHashed = await hashBackupCodes(backupCodes)
   const encryptedSecret = encryptSecret(secret)
 
   const enabled = false
@@ -306,23 +311,26 @@ const verifyLogin = async (options: { userUuid: string; token: string; client?: 
     return false
   }
 
+  const isTotpToken = totpTokenRegExp.test(token)
+
   // Check if token matches any enabled device
   for (const device of enabledDevices) {
     const { uuid: deviceUuid, backupCodes, lastUsedTimeStep } = device
-    // Check if it's a backup code
-    const { matched, updatedCodes } = await findAndConsumeBackupCode(backupCodes, token)
-    if (matched) {
-      // false if a concurrent login consumed the same code first
-      return User2FADeviceRepository.replaceBackupCodes(
-        { uuid: deviceUuid, expectedBackupCodes: backupCodes, backupCodes: updatedCodes ?? [] },
-        client
-      )
-    }
-    // Verify TOTP token
-    const secret = decryptSecret(device.secret)
-    const timeStep = verifyTokenTimeStep({ secret, token, afterTimeStep: lastUsedTimeStep ?? undefined })
-    if (timeStep !== null) {
-      return User2FADeviceRepository.markTimeStepUsed({ uuid: deviceUuid, timeStep }, client)
+    if (isTotpToken) {
+      const secret = decryptSecret(device.secret)
+      const timeStep = verifyTokenTimeStep({ secret, token, afterTimeStep: lastUsedTimeStep ?? undefined })
+      if (timeStep !== null) {
+        return User2FADeviceRepository.markTimeStepUsed({ uuid: deviceUuid, timeStep }, client)
+      }
+    } else {
+      const { matched, updatedCodes } = await findAndConsumeBackupCode(backupCodes, token)
+      if (matched) {
+        // false if a concurrent login consumed the same code first
+        return User2FADeviceRepository.replaceBackupCodes(
+          { uuid: deviceUuid, expectedBackupCodes: backupCodes, backupCodes: updatedCodes ?? [] },
+          client
+        )
+      }
     }
   }
   return false
@@ -343,7 +351,7 @@ const regenerateBackupCodes = async (
   await getDeviceSafe({ deviceUuid, userUuid }, client)
 
   const backupCodes = generateBackupCodes()
-  const backupCodesHashed = hashBackupCodes(backupCodes)
+  const backupCodesHashed = await hashBackupCodes(backupCodes)
 
   await User2FADeviceRepository.update({ uuid: deviceUuid, backupCodes: backupCodesHashed }, client)
 

@@ -9,7 +9,7 @@ import { startLogUploadPolling } from './logFileS3Upload'
 // Only display color for terminals:
 const layout = process.stdout.isTTY ? { type: 'colored' } : { type: 'basic' }
 
-startLogUploadPolling()
+void startLogUploadPolling()
 
 export const getLogger = (category?: string): Logger => {
   const fileAppender = {
