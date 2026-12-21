@@ -42,7 +42,15 @@ export class ClusterBus {
     if (ClusterBus.listenConnection) return
 
     ClusterBus.shuttingDown = false
-    await ClusterBus.listen()
+    try {
+      await ClusterBus.listen()
+    } catch (error) {
+      // retried like a lost connection: otherwise this process would never receive the cluster events
+      ClusterBus.logger.error(
+        `error establishing LISTEN connection, retrying in ${RECONNECT_INITIAL_DELAY_MS}ms: ${error}`
+      )
+      ClusterBus.scheduleReconnect(RECONNECT_INITIAL_DELAY_MS)
+    }
 
     if (ClusterBus.sweepInterval) return
     ClusterBus.sweepInterval = setInterval(() => {

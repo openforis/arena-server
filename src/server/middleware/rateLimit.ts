@@ -8,14 +8,15 @@ import { Logger } from '../../log'
 
 const logger = new Logger('RateLimitMiddleware')
 
-const toExactPathRegExp = (path: string): RegExp => new RegExp(`^${path}$`)
+// like express routing: case-insensitive and with an optional trailing slash
+const toExactPathRegExp = (path: string): RegExp => new RegExp(`^${path}/?$`, 'i')
 
 const rateLimitedPaths = [
   toExactPathRegExp(ApiEndpoint.auth.login()),
   toExactPathRegExp(ApiEndpoint.auth.loginTemp()),
   toExactPathRegExp(ApiEndpoint.auth.tokenRefresh()),
   // Token is in the path; match any public printable-export download.
-  /^\/api\/public\/record-export\/[^/]+$/,
+  /^\/api\/public\/record-export\/[^/]+\/?$/i,
 ]
 
 export const RateLimitMiddleware: ExpressInitializer = {

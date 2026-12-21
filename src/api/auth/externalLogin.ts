@@ -30,6 +30,7 @@ const logger = new Logger('ExternalLoginAPI')
 const cookiePath = '/auth/oidc'
 const flowCookieName = 'externalLoginFlow'
 const pendingTwoFactorCookieName = 'externalLoginPending2FA'
+const ticketCookieName = 'externalLoginTicket'
 const testResultCookieName = 'externalLoginTestResult'
 
 const paths = {
@@ -93,10 +94,11 @@ const getStartMode = (
   req: Request,
   providerId: string
 ): { mode: ExternalLoginMode; userUuid?: string; invitationUuid?: string } | null => {
-  const { ticket, invitation } = Requests.getParams(req)
-  if (ticket) {
-    const verified = ExternalLoginTokens.verifyTicket(ticket)
-    if (verified?.providerId !== providerId) return null
+  const { mode, invitation } = Requests.getParams(req)
+  if (mode === ExternalLoginMode.link || mode === ExternalLoginMode.test) {
+    // the ticket is in a cookie set in the browser of the user who requested it
+    const verified = ExternalLoginTokens.verifyTicket(req.cookies?.[ticketCookieName])
+    if (verified?.providerId !== providerId || verified.mode !== mode) return null
     return { mode: verified.mode, userUuid: verified.userUuid }
   }
   if (invitation) {
@@ -125,6 +127,8 @@ const getMobileCodeChallenge = (req: Request, mode?: ExternalLoginMode): string 
 const handleStart = async (req: Request, res: Response): Promise<void> => {
   const { providerId } = req.params as { providerId: string }
   const startMode = getStartMode(req, providerId)
+  // a ticket is used only once
+  res.clearCookie(ticketCookieName, { path: cookiePath })
   const mobileCodeChallenge = getMobileCodeChallenge(req, startMode?.mode)
   const provider = startMode ? await getUsableProvider(providerId, startMode.mode) : null
   if (!provider || !startMode) {
@@ -344,12 +348,11 @@ const handleTicket = (req: Request, res: Response): void => {
     res.status(403).json({ message: 'appErrors.userNotAuthorized' })
     return
   }
-  const ticket = ExternalLoginTokens.signTicket({
-    userUuid: user.uuid,
-    providerId,
-    mode: isTest ? ExternalLoginMode.test : ExternalLoginMode.link,
-  })
-  res.json({ ticket })
+  const ticketMode = isTest ? ExternalLoginMode.test : ExternalLoginMode.link
+  const ticket = ExternalLoginTokens.signTicket({ userUuid: user.uuid, providerId, mode: ticketMode })
+  res.cookie(ticketCookieName, ticket, cookieOptions(ExternalLoginTokens.maxAgeMsByKind.ticket))
+  // the flow is then started with the mode as query param
+  res.json({ mode: ticketMode })
 }
 
 const handleTestResult = (req: Request, res: Response): void => {
