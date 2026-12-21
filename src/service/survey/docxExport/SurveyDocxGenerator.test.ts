@@ -1,11 +1,22 @@
 import { describe, expect, test } from '@jest/globals'
 import JSZip from 'jszip'
 
-import { ArenaI18n, SurveyBuilder, SurveyObjectBuilders, UserFactory } from '@openforis/arena-core'
+import {
+  ArenaI18n,
+  NodeDefFileType,
+  Objects,
+  RecordBuilder,
+  RecordNodeBuilders,
+  SurveyBuilder,
+  SurveyObjectBuilders,
+  Surveys,
+  UserFactory,
+} from '@openforis/arena-core'
 
 import { SurveyDocxGenerator } from './SurveyDocxGenerator'
 
-const { entityDef, integerDef } = SurveyObjectBuilders
+const { dateDef, entityDef, fileDef, integerDef } = SurveyObjectBuilders
+const { attribute, entity } = RecordNodeBuilders
 
 const i18n: ArenaI18n = { t: (key: string) => key, exists: () => false }
 
@@ -39,5 +50,37 @@ describe('SurveyDocxGenerator', () => {
     expect(documentXml).toContain('<w:titlePg/>')
     expect(documentXml).toMatch(/<w:headerReference w:type="first"/)
     expect(documentXml).toMatch(/<w:headerReference w:type="default"/)
+  })
+
+  test('record with an image attribute and an empty date: image embedded, date placeholder', async () => {
+    const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef('cluster', integerDef('cluster_id').key(), dateDef('visit_date'), fileDef('photo'))
+    ).build()
+    const photoDef = Surveys.getNodeDefByName({ survey, name: 'photo' })
+    Objects.setInPath({ obj: photoDef, path: ['props', 'fileType'], value: NodeDefFileType.image })
+    const record = new RecordBuilder(
+      user,
+      survey,
+      entity(
+        'cluster',
+        attribute('cluster_id', 10),
+        attribute('visit_date', null),
+        attribute('photo', { fileUuid: 'photo-uuid', fileName: 'photo' })
+      )
+    ).build()
+
+    const { buffer } = await SurveyDocxGenerator.generateSurveyDocx({
+      survey,
+      record,
+      i18n,
+      cycle: '0',
+      fileProvider: async () => pngImage,
+    })
+
+    const documentXml = await readDocumentXml(buffer)
+    expect(documentXml).toContain('<w:drawing>')
+    expect(documentXml).toContain('YYYY')
   })
 })

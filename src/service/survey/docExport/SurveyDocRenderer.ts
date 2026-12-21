@@ -1,4 +1,4 @@
-import type { AttributeRendererArgs, RenderLimits } from './types'
+import type { AttributeRendererArgs, PrintOrientation, RenderLimits } from './types'
 
 export interface GridCellContent<T> {
   content: T[]
@@ -16,5 +16,5 @@ export interface SurveyDocRenderer<T> {
   renderAttribute(args: AttributeRendererArgs): Promise<T[]>
   renderGridTable(rows: Array<GridRow<T>>, columnCount: number): T[]
   renderEntityTable(headers: string[], rows: string[][]): T[]
-  getGridCellLimits?(columnCount: number, columnSpan: number): RenderLimits | undefined
+  getGridCellLimits?(columnCount: number, columnSpan: number, orientation: PrintOrientation): RenderLimits | undefined
 }
