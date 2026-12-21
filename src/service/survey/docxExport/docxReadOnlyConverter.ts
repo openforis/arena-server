@@ -3,7 +3,7 @@ import JSZip from 'jszip'
 const settingsFilePath = 'word/settings.xml'
 const settingsBlockCloseTag = '</w:settings>'
 // <w:settings ... /> without children
-const settingsSelfClosingTagRegExp = /<w:settings\b([^>]*?)\s*\/>/
+const settingsSelfClosingTagRegExp = /<w:settings\b([^>]*)\/>/
 const documentProtectionTag = '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>'
 
 export const convertDocxToReadOnly = async (docBuffer: Buffer): Promise<Buffer> => {
@@ -20,7 +20,8 @@ export const convertDocxToReadOnly = async (docBuffer: Buffer): Promise<Buffer> 
   } else if (settingsSelfClosingTagRegExp.test(settingsXml)) {
     settingsXml = settingsXml.replace(
       settingsSelfClosingTagRegExp,
-      (_tag, attributes: string) => `<w:settings${attributes}>${documentProtectionTag}${settingsBlockCloseTag}`
+      (_tag, attributes: string) =>
+        `<w:settings${attributes.trimEnd()}>${documentProtectionTag}${settingsBlockCloseTag}`
     )
   } else {
     throw new Error('w:settings element not found in settings.xml of the DOCX file')

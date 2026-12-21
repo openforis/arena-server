@@ -1,6 +1,6 @@
 import { BaseProtocol, DB, SqlDeleteBuilder, TableUser2FADevice } from '../../db'
 
-const deleteWhereCondition = async (values: Record<string, any>, client: BaseProtocol = DB): Promise<number> => {
+const deleteWhereCondition = (values: Record<string, any>, client: BaseProtocol = DB): Promise<number> => {
   const table = new TableUser2FADevice()
   const sql = new SqlDeleteBuilder().deleteFrom(table).where(values).build()
   return client.result(sql, values, (result) => result.rowCount)
