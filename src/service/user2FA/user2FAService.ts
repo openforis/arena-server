@@ -20,11 +20,20 @@ export const User2FAServiceErrorMessageKeys = {
   invalidVerificationCode: 'appErrors.user2FA.invalidVerificationCode',
 }
 
-const buildSecretKey = (): Buffer => crypto.createHash('sha256').update(ProcessEnv.user2FASecret).digest()
+let secretKeyCache: { secret: string; key: Buffer } | null = null
+
+// cached: the key changes only with the secret
+const getSecretKey = (): Buffer => {
+  const secret = ProcessEnv.user2FASecret
+  if (secretKeyCache?.secret !== secret) {
+    secretKeyCache = { secret, key: crypto.createHash('sha256').update(secret).digest() }
+  }
+  return secretKeyCache.key
+}
 
 const encryptSecret = (secret: string): string => {
   const iv = crypto.randomBytes(12)
-  const key = buildSecretKey()
+  const key = getSecretKey()
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
   const ciphertext = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()])
   const tag = cipher.getAuthTag()
@@ -41,7 +50,7 @@ const decryptSecret = (secret: string): string => {
     throw new Error('Invalid encrypted 2FA secret')
   }
 
-  const key = buildSecretKey()
+  const key = getSecretKey()
   const iv = Buffer.from(ivBase64, 'base64')
   const tag = Buffer.from(tagBase64, 'base64')
   const ciphertext = Buffer.from(ciphertextBase64, 'base64')
@@ -56,6 +65,7 @@ const isBcryptHash = (value: string): boolean => value.startsWith('$2')
 
 // TOTP codes are 6 digits; backup codes are 32 hex characters with dashes, so a token is never both
 const totpTokenRegExp = /^\d{6}$/
+const backupCodeRegExp = /^[0-9A-F]{4}(-[0-9A-F]{4}){7}$/
 
 // async: bcrypt is slow on purpose, the sync version would block the event loop
 const hashBackupCodes = (codes: string[]): Promise<string[]> =>
@@ -65,6 +75,9 @@ const formatBackupCode = (code: string): string => {
   const chunks = code.match(/.{1,4}/g)
   return chunks ? chunks.join('-') : code
 }
+
+// backup codes are accepted in any letter case, with or without dashes
+const normalizeBackupCode = (token: string): string => formatBackupCode(token.replaceAll(/[\s-]/g, '').toUpperCase())
 
 const normalizeBackupCodesAfterPlainMatch = async (codes: string[], usedToken: string): Promise<string[]> => {
   const remainingPlain = codes.filter((code) => !isBcryptHash(code) && code !== usedToken)
@@ -76,7 +89,7 @@ const findAndConsumeBackupCode = async (
   codes: string[] | undefined,
   token: string
 ): Promise<{ matched: boolean; updatedCodes?: string[] }> => {
-  if (!codes || codes.length === 0) {
+  if (!codes || codes.length === 0 || !backupCodeRegExp.test(token)) {
     return { matched: false }
   }
 
@@ -202,6 +215,17 @@ const getDeviceSafe = async (
   return device
 }
 
+const updateUserDeviceSafe = async (
+  options: Partial<User2FADevice> & { uuid: string; userUuid: string },
+  client: BaseProtocol
+): Promise<User2FADevice> => {
+  const device = await User2FADeviceRepository.updateUserDevice(options, client)
+  if (!device) {
+    throw new Error(User2FAServiceErrorMessageKeys.deviceNotFound)
+  }
+  return device
+}
+
 /**
  * Gets a specific 2FA device by its UUID.
  */
@@ -303,18 +327,34 @@ const hasEnabledDevices = async (options: { userUuid: string; client?: BaseProto
 }
 
 /**
+ * Gets the enabled 2FA devices of a user, to be passed to verifyLogin.
+ */
+const getEnabledDevices = async (options: { userUuid: string; client?: BaseProtocol }): Promise<User2FADevice[]> => {
+  const { userUuid, client = DB } = options
+  return User2FADeviceRepository.getEnabledByUserUuid(userUuid, client)
+}
+
+/**
  * Verifies a login attempt with 2FA against any enabled device.
  */
-const verifyLogin = async (options: { userUuid: string; token: string; client?: BaseProtocol }): Promise<boolean> => {
-  const { userUuid, token, client = DB } = options
-
-  const enabledDevices = await User2FADeviceRepository.getEnabledByUserUuid(userUuid, client)
+const verifyLogin = async (options: {
+  userUuid: string
+  token: string
+  /** Enabled devices of the user, when already fetched. */
+  enabledDevices?: User2FADevice[]
+  client?: BaseProtocol
+}): Promise<boolean> => {
+  const { userUuid, client = DB } = options
+  const enabledDevices =
+    options.enabledDevices ?? (await User2FADeviceRepository.getEnabledByUserUuid(userUuid, client))
 
   if (enabledDevices.length === 0) {
     return false
   }
 
-  const isTotpToken = totpTokenRegExp.test(token)
+  const trimmedToken = options.token.trim()
+  const isTotpToken = totpTokenRegExp.test(trimmedToken)
+  const token = isTotpToken ? trimmedToken : normalizeBackupCode(trimmedToken)
 
   // Check if token matches any enabled device
   for (const device of enabledDevices) {
@@ -351,12 +391,10 @@ const regenerateBackupCodes = async (
 ): Promise<string[]> => {
   const { deviceUuid, userUuid } = options
 
-  await getDeviceSafe({ deviceUuid, userUuid }, client)
-
   const backupCodes = generateBackupCodes()
   const backupCodesHashed = await hashBackupCodes(backupCodes)
 
-  await User2FADeviceRepository.update({ uuid: deviceUuid, backupCodes: backupCodesHashed }, client)
+  await updateUserDeviceSafe({ uuid: deviceUuid, userUuid, backupCodes: backupCodesHashed }, client)
 
   return backupCodes
 }
@@ -374,9 +412,7 @@ const updateDeviceName = async (
 ): Promise<User2FADeviceForClient> => {
   const { deviceUuid, deviceName, userUuid } = options
 
-  await getDeviceSafe({ deviceUuid, userUuid }, client)
-
-  const updated = await User2FADeviceRepository.update({ uuid: deviceUuid, deviceName }, client)
+  const updated = await updateUserDeviceSafe({ uuid: deviceUuid, userUuid, deviceName }, client)
 
   return to2FADeviceForClient(updated)
 }
@@ -390,6 +426,7 @@ export const User2FAServiceServer = {
   getDevices,
   getDevice,
   hasEnabledDevices,
+  getEnabledDevices,
   verifyLogin,
   regenerateBackupCodes,
   updateDeviceName,

@@ -7,6 +7,7 @@ import {
 } from '@aws-sdk/client-s3'
 
 import { ProcessEnv } from '../processEnv'
+import { mapWithConcurrency } from '../utils/promises'
 
 export type S3StorageOptions = {
   bucketName: string
@@ -23,6 +24,7 @@ export type S3FileInfo = {
 }
 
 const deleteObjectsBatchSize = 1000 // S3 DeleteObjects accepts at most 1000 keys per request
+const deleteObjectsConcurrency = 4
 
 export class S3Storage {
   static fromEnvironment(): S3Storage | null {
@@ -100,15 +102,13 @@ export class S3Storage {
     for (let i = 0; i < keys.length; i += deleteObjectsBatchSize) {
       batches.push(keys.slice(i, i + deleteObjectsBatchSize))
     }
-    const responses = await Promise.all(
-      batches.map((batch) =>
-        this.client.send(
-          new DeleteObjectsCommand({
-            Bucket: this.options.bucketName,
-            // only the keys that could not be deleted are returned
-            Delete: { Objects: batch.map((key) => ({ Key: key })), Quiet: true },
-          })
-        )
+    const responses = await mapWithConcurrency(batches, deleteObjectsConcurrency, (batch) =>
+      this.client.send(
+        new DeleteObjectsCommand({
+          Bucket: this.options.bucketName,
+          // only the keys that could not be deleted are returned
+          Delete: { Objects: batch.map((key) => ({ Key: key })), Quiet: true },
+        })
       )
     )
     // DeleteObjects succeeds even when some keys could not be deleted

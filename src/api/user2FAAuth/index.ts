@@ -27,9 +27,13 @@ const checkDeviceUuid = (req: Request, res: Response): boolean => {
  */
 const checkTwoFactorToken = async (req: Request, res: Response, userUuid: string): Promise<boolean> => {
   const service = getUser2FAService()
-  if (!(await service.hasEnabledDevices({ userUuid }))) return true
+  const enabledDevices = await service.getEnabledDevices({ userUuid })
+  if (enabledDevices.length === 0) return true
   const { twoFactorToken } = Requests.getParams(req)
-  if (typeof twoFactorToken === 'string' && (await service.verifyLogin({ userUuid, token: twoFactorToken }))) {
+  if (
+    typeof twoFactorToken === 'string' &&
+    (await service.verifyLogin({ userUuid, token: twoFactorToken, enabledDevices }))
+  ) {
     return true
   }
   res.status(401).json({ message: User2FAServiceErrorMessageKeys.invalidVerificationCode })

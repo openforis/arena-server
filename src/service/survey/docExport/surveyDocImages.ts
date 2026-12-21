@@ -1,6 +1,6 @@
 import sizeOf from 'image-size'
 
-import { calculateScaledDimensions, getImageDimensions } from '../docxExport/ImageUtils'
+import { calculateScaledDimensions } from '../docxExport/ImageUtils'
 import type { SurveyDocOptions } from './types'
 
 export type DocxImageType = 'jpg' | 'png' | 'gif' | 'bmp'
@@ -38,55 +38,70 @@ export interface SurveyDocImageData {
   docxType: DocxImageType
 }
 
-const getDocxImageTypeFromBuffer = (buffer: Buffer): DocxImageType | undefined => {
-  const format = sizeOf(buffer).type?.toLowerCase()
-  return format ? DOCX_IMAGE_TYPE_BY_FORMAT[format] : undefined
-}
+type SurveyDocImageLimits = { maxWidth?: number; maxHeight?: number; allowedTypes?: DocxImageType[] }
 
-const fetchSurveyDocImage = async (
+const fetchImageBuffer = async (
   fileUuid: string | undefined,
-  fileProvider: SurveyDocOptions['fileProvider'],
-  maxWidth: number,
-  maxHeight: number,
-  allowedTypes?: DocxImageType[]
-): Promise<SurveyDocImageData | undefined> => {
-  if (!fileUuid || !fileProvider) {
-    return undefined
-  }
-
+  fileProvider: SurveyDocOptions['fileProvider']
+): Promise<Buffer | undefined> => {
+  if (!fileUuid || !fileProvider) return undefined
   try {
-    const buffer = await fileProvider(fileUuid)
-    const docxType = getDocxImageTypeFromBuffer(buffer)
-    if (!docxType || (allowedTypes && !allowedTypes.includes(docxType))) {
-      return undefined
-    }
-
-    const dims = getImageDimensions(buffer)
-    const transformation = dims
-      ? calculateScaledDimensions(dims.width, dims.height, maxWidth, maxHeight)
-      : { width: maxWidth, height: maxHeight }
-
-    return {
-      buffer,
-      width: transformation.width,
-      height: transformation.height,
-      docxType,
-    }
+    return await fileProvider(fileUuid)
   } catch {
     return undefined
   }
 }
 
-export const fetchSurveyDocImages = async (
-  options: Pick<SurveyDocOptions, 'fileProvider' | 'headerImageFileUuid' | 'footerImageFileUuid'>,
-  limits: { maxWidth?: number; maxHeight?: number; allowedTypes?: DocxImageType[] } = {}
-): Promise<{ headerImage?: SurveyDocImageData; footerImage?: SurveyDocImageData }> => {
-  const { fileProvider, headerImageFileUuid, footerImageFileUuid } = options
+const buildSurveyDocImage = (
+  buffer: Buffer | undefined,
+  limits: SurveyDocImageLimits
+): SurveyDocImageData | undefined => {
+  if (!buffer) return undefined
   const { maxWidth = DOC_CONTENT_MAX_WIDTH, maxHeight = DOC_HEADER_FOOTER_MAX_HEIGHT, allowedTypes } = limits
-  const [headerImage, footerImage] = await Promise.all([
-    fetchSurveyDocImage(headerImageFileUuid, fileProvider, maxWidth, maxHeight, allowedTypes),
-    fetchSurveyDocImage(footerImageFileUuid, fileProvider, maxWidth, maxHeight, allowedTypes),
-  ])
-
-  return { headerImage, footerImage }
+  try {
+    // type and size read at once
+    const { type, width, height } = sizeOf(buffer)
+    const docxType = type ? DOCX_IMAGE_TYPE_BY_FORMAT[type.toLowerCase()] : undefined
+    if (!docxType || (allowedTypes && !allowedTypes.includes(docxType))) {
+      return undefined
+    }
+    const transformation =
+      width && height
+        ? calculateScaledDimensions(width, height, maxWidth, maxHeight)
+        : { width: maxWidth, height: maxHeight }
+    return { buffer, width: transformation.width, height: transformation.height, docxType }
+  } catch {
+    return undefined
+  }
 }
+
+export interface SurveyDocImageBuffers {
+  headerImageBuffer?: Buffer
+  footerImageBuffer?: Buffer
+}
+
+/**
+ * Fetches the header and footer image files (never rejects: a file that cannot be fetched is skipped).
+ * Can run while the survey is walked; see buildSurveyDocImages.
+ */
+export const fetchSurveyDocImageBuffers = async (
+  options: Pick<SurveyDocOptions, 'fileProvider' | 'headerImageFileUuid' | 'footerImageFileUuid'>
+): Promise<SurveyDocImageBuffers> => {
+  const { fileProvider, headerImageFileUuid, footerImageFileUuid } = options
+  const [headerImageBuffer, footerImageBuffer] = await Promise.all([
+    fetchImageBuffer(headerImageFileUuid, fileProvider),
+    fetchImageBuffer(footerImageFileUuid, fileProvider),
+  ])
+  return { headerImageBuffer, footerImageBuffer }
+}
+
+/**
+ * Builds the header and footer images from their fetched files, scaled to the limits.
+ */
+export const buildSurveyDocImages = (
+  buffers: SurveyDocImageBuffers,
+  limits: SurveyDocImageLimits = {}
+): { headerImage?: SurveyDocImageData; footerImage?: SurveyDocImageData } => ({
+  headerImage: buildSurveyDocImage(buffers.headerImageBuffer, limits),
+  footerImage: buildSurveyDocImage(buffers.footerImageBuffer, limits),
+})

@@ -1,6 +1,6 @@
 import { create } from './create'
 import { deleteByUuid } from './delete'
-import { count, getAll, getByUuid, getAllSent } from './read'
+import { count, getAll, getByUuid, getAllSent, getAllSentPushNotifications } from './read'
 import { update } from './update'
 
 export const MessageRepository = {
@@ -9,6 +9,7 @@ export const MessageRepository = {
   count,
   getAll,
   getAllSent,
+  getAllSentPushNotifications,
   getByUuid,
   update,
 }

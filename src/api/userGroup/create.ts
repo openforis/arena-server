@@ -19,7 +19,7 @@ export const UserGroupCreate: ExpressInitializer = {
           const { surveyId } = Requests.getParams(req)
           const item = req.body
 
-          const surveyUuid = await getSurveyUuid(surveyId)
+          const surveyUuid = await getSurveyUuid(res, surveyId)
           const props = await sanitizeReadableGroupUuids({ surveyUuid, props: item?.props })
 
           const service = getUserGroupService()
@@ -40,7 +40,7 @@ export const UserGroupCreate: ExpressInitializer = {
           const { surveyId, groupUuid } = Requests.getParams(req)
           const { userUuid } = req.body
 
-          await getUserGroupBelongingToSurvey({ surveyId, groupUuid })
+          await getUserGroupBelongingToSurvey({ res, surveyId, groupUuid })
 
           const service = getUserGroupService()
           await service.addMember({ groupUuid, userUuid })

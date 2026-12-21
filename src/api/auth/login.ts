@@ -16,10 +16,17 @@ import {
 } from '@openforis/arena-core'
 
 import { Logger } from '../../log'
+import { User2FADevice } from '../../model'
 import { ProcessEnv } from '../../processEnv'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
 import type { ExpressInitializer } from '../../server/expressInitializer'
-import { SurveyDataMigrationService, UserTempAuthTokenService, User2FAService, ServerServiceType } from '../../service'
+import {
+  ServerServiceType,
+  SurveyDataMigrationService,
+  SurveyServiceServer,
+  UserTempAuthTokenService,
+  User2FAService,
+} from '../../service'
 import { recordUserSignIn } from '../../service/userAccess'
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
@@ -49,12 +56,12 @@ const fetchCurrentSurvey = async (options: { user: ArenaUser; surveyId: number }
   const { user, surveyId } = options
   const surveyService = ServiceRegistry.getInstance().getService(ServiceType.survey) as ArenaSurveyService
   try {
-    const survey = await surveyService.get({ surveyId, draft: false, validate: false })
+    // permissions depend only on the survey info (no node defs): the full survey is loaded only once, as draft for editors
+    const surveyInfo = await SurveyServiceServer.get({ surveyId })
     // the current survey pref can point to any survey: a survey the user cannot view is handled as not found
-    if (!Authorizer.canViewSurvey(user, survey)) return null
-    return Authorizer.canEditSurvey(user, survey)
-      ? await surveyService.get({ surveyId, draft: true, validate: true })
-      : survey
+    if (!Authorizer.canViewSurvey(user, surveyInfo)) return null
+    const canEdit = Authorizer.canEditSurvey(user, surveyInfo)
+    return await surveyService.get({ surveyId, draft: canEdit, validate: canEdit })
   } catch (error: any) {
     logger.error(`error loading survey with id ${surveyId}: ${error.toString()}`)
     return null
@@ -154,10 +161,12 @@ const handle2FARequired = async ({
   req,
   res,
   userUuid,
+  enabledDevices,
 }: {
   req: Request
   res: Response
   userUuid: string
+  enabledDevices: User2FADevice[]
 }): Promise<boolean> => {
   // 2FA is enabled - require verification
   const { twoFactorToken } = Requests.getParams(req)
@@ -173,7 +182,7 @@ const handle2FARequired = async ({
   }
   // Verify 2FA token against all enabled devices
   const user2FAService = getUser2FAService()
-  const isValid = await user2FAService.verifyLogin({ userUuid, token: twoFactorToken })
+  const isValid = await user2FAService.verifyLogin({ userUuid, token: twoFactorToken, enabledDevices })
   if (!isValid) {
     res.status(401).json({ message: 'Invalid 2FA code' })
     return false
@@ -194,9 +203,9 @@ export const AuthLogin: ExpressInitializer = {
           const userUuid = user.uuid
           try {
             const user2FAService = getUser2FAService()
-            const hasEnabled = await user2FAService.hasEnabledDevices({ userUuid })
-            if (hasEnabled) {
-              const twoFactorPassed = await handle2FARequired({ req, res, userUuid })
+            const enabledDevices = await user2FAService.getEnabledDevices({ userUuid })
+            if (enabledDevices.length > 0) {
+              const twoFactorPassed = await handle2FARequired({ req, res, userUuid, enabledDevices })
               if (!twoFactorPassed) {
                 return
               }
