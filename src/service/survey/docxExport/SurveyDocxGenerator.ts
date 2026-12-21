@@ -28,7 +28,8 @@ import { DEFAULT_PRINT_ORIENTATION } from '../docExport/printOrientation'
 import type { PrintOrientation, SurveyDocOptions, SurveyDocSection } from '../docExport/types'
 import { walkSurvey } from '../docExport/SurveyDocWalker'
 import { DocxSurveyDocRenderer } from './DocxSurveyDocRenderer'
-import type { DocChild } from './renderers/attribute'
+import { DOCX_SIDE_MARGIN_TWIPS } from './docxPageLayout'
+import type { DocChild } from './docxAttributeRenderer'
 import { convertDocxToReadOnly } from './docxReadOnlyConverter'
 
 // ─── public API ───────────────────────────────────────────────────────────────
@@ -53,7 +54,7 @@ const buildDocxImageParagraph = (image: SurveyDocImageData, spacingAfter?: numbe
     children: [
       new ImageRun({
         data: image.buffer,
-        type: image.docxType,
+        type: image.type,
         transformation: {
           width: image.width,
           height: image.height,
@@ -181,7 +182,6 @@ const generateSurveyDocx = async (options: SurveyDocxOptions): Promise<SurveyDoc
       const titlePage = pageNumbering && isFirstSection
       const headersConfig = buildHeadersConfig(headerImage, allPagesImageInHeader, titlePage)
       const footersConfig = buildFootersConfig(footerImage, pageNumbering, isFirstSection)
-      const topMargin = DOCX_BASE_MARGIN_TWIPS + (isFirstSection || !headerOnFirstPageOnly ? headerMarginTwips : 0)
       const firstSectionDecorations: Paragraph[] = []
       if (isFirstSection && headerImage && headerOnFirstPageOnly) {
         firstSectionDecorations.push(buildDocxImageParagraph(headerImage, DOCX_MARGIN_GAP_TWIPS))
@@ -201,10 +201,10 @@ const generateSurveyDocx = async (options: SurveyDocxOptions): Promise<SurveyDoc
               orientation: toDocxOrientation(section.orientation),
             },
             margin: {
-              top: topMargin,
+              top: DOCX_BASE_MARGIN_TWIPS + headerMarginTwips,
               bottom: DOCX_BASE_MARGIN_TWIPS + footerMarginTwips,
-              left: 1080,
-              right: 1080,
+              left: DOCX_SIDE_MARGIN_TWIPS,
+              right: DOCX_SIDE_MARGIN_TWIPS,
             },
           },
           ...(titlePage ? { titlePage: true } : {}),

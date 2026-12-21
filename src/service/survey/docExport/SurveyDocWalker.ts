@@ -47,6 +47,10 @@ class SectionBuilder<T> {
     pushAll(this.current.elements, els)
   }
 
+  get orientation(): PrintOrientation {
+    return this.current.orientation
+  }
+
   ensureOrientation(next: PrintOrientation): void {
     if (next === this.current.orientation) return
     if (this.current.elements.length > 0) this.sections.push(this.current)
@@ -74,6 +78,8 @@ interface WalkOptions<T> {
   includeOwnPageEntities?: boolean
   sectionBuilder?: SectionBuilder<T>
   documentDefault?: PrintOrientation
+  /** Orientation of the section being written, when there is no section builder (grid cells, current page export). */
+  orientation?: PrintOrientation
   /** Set inside grid cells: collects the own page entities found there, rendered after the outermost grid table. */
   gridCellOwnPageEntities?: OwnPageEntity[]
 }
@@ -87,13 +93,19 @@ const appendElements = <T>(target: T[], elements: T[], walkOptions?: WalkOptions
   }
 }
 
+const getSectionOrientation = <T>(walkOptions?: WalkOptions<T>): PrintOrientation =>
+  walkOptions?.sectionBuilder?.orientation ??
+  walkOptions?.orientation ??
+  walkOptions?.documentDefault ??
+  DEFAULT_PRINT_ORIENTATION
+
 /** Grid cells must accumulate content locally; only the finished table joins sectionBuilder. */
 const buildGridCellWalkOptions = <T>(
   gridCellOwnPageEntities: OwnPageEntity[],
   walkOptions?: WalkOptions<T>
 ): WalkOptions<T> => {
   const { sectionBuilder: _sectionBuilder, ...rest } = walkOptions ?? {}
-  return { ...rest, gridCellOwnPageEntities }
+  return { ...rest, orientation: getSectionOrientation(walkOptions), gridCellOwnPageEntities }
 }
 
 // ─── Relevance / Visibility Helper ───────────────────────────────────────────
@@ -177,7 +189,7 @@ const renderGridCellContent = async <T>(params: {
   }
   if (NodeDefs.isHidden(nodeDef)) return []
   const { record } = context
-  const limits = renderer.getGridCellLimits?.(maxX, item.w ?? 1)
+  const limits = renderer.getGridCellLimits?.(maxX, item.w ?? 1, getSectionOrientation(walkOptions))
   const childNode =
     record && parentEntityNode ? Records.getChildren(parentEntityNode, nodeDef.uuid)(record)[0] : undefined
   if (record && childNode && !isNodeRelevantAndVisible(record, childNode)) return []
@@ -543,6 +555,7 @@ export const walkSurvey = async <T>(
       ...(await walkEntityChildren(renderer, entityDef, context, 0, entityNode, {
         includeOwnPageEntities: false,
         documentDefault,
+        orientation,
       })),
     ]
     return { sections: [{ orientation, elements }], surveyName }

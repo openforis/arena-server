@@ -1,17 +1,5 @@
-import sizeOf from 'image-size'
-
-import { calculateScaledDimensions } from '../docxExport/ImageUtils'
+import { type DocImageType, readImageInfo, scaleImageToFit } from './imageUtils'
 import type { SurveyDocOptions } from './types'
-
-export type DocxImageType = 'jpg' | 'png' | 'gif' | 'bmp'
-
-const DOCX_IMAGE_TYPE_BY_FORMAT: Record<string, DocxImageType> = {
-  jpg: 'jpg',
-  jpeg: 'jpg',
-  png: 'png',
-  gif: 'gif',
-  bmp: 'bmp',
-}
 
 export const DOC_CONTENT_MAX_WIDTH = 650
 export const DOC_HEADER_FOOTER_MAX_HEIGHT = 120
@@ -35,10 +23,10 @@ export interface SurveyDocImageData {
   buffer: Buffer
   width: number
   height: number
-  docxType: DocxImageType
+  type: DocImageType
 }
 
-type SurveyDocImageLimits = { maxWidth?: number; maxHeight?: number; allowedTypes?: DocxImageType[] }
+type SurveyDocImageLimits = { maxWidth?: number; maxHeight?: number; allowedTypes?: DocImageType[] }
 
 const fetchImageBuffer = async (
   fileUuid: string | undefined,
@@ -58,21 +46,11 @@ const buildSurveyDocImage = (
 ): SurveyDocImageData | undefined => {
   if (!buffer) return undefined
   const { maxWidth = DOC_CONTENT_MAX_WIDTH, maxHeight = DOC_HEADER_FOOTER_MAX_HEIGHT, allowedTypes } = limits
-  try {
-    // type and size read at once
-    const { type, width, height } = sizeOf(buffer)
-    const docxType = type ? DOCX_IMAGE_TYPE_BY_FORMAT[type.toLowerCase()] : undefined
-    if (!docxType || (allowedTypes && !allowedTypes.includes(docxType))) {
-      return undefined
-    }
-    const transformation =
-      width && height
-        ? calculateScaledDimensions(width, height, maxWidth, maxHeight)
-        : { width: maxWidth, height: maxHeight }
-    return { buffer, width: transformation.width, height: transformation.height, docxType }
-  } catch {
+  const info = readImageInfo(buffer)
+  if (!info || (allowedTypes && !allowedTypes.includes(info.type))) {
     return undefined
   }
+  return { buffer, type: info.type, ...scaleImageToFit(info, maxWidth, maxHeight) }
 }
 
 export interface SurveyDocImageBuffers {

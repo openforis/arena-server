@@ -9,6 +9,7 @@ import {
   isPageNumberingEnabled,
   type SurveyDocImageData,
 } from '../docExport/surveyDocImages'
+import { EMPTY_FIELD } from '../docExport/common'
 import type { PrintOrientation, SurveyDocOptions } from '../docExport/types'
 import { walkSurvey } from '../docExport/SurveyDocWalker'
 import type { PdfElement } from './PdfElement'
@@ -34,7 +35,6 @@ const QR_MARGIN_FROM_EDGE_PT = 40
 const PAGE_NUMBER_BOTTOM_OFFSET = 20
 const A4_PORTRAIT: [number, number] = [595.28, 841.89]
 const A4_LANDSCAPE: [number, number] = [841.89, 595.28]
-const EMPTY_FIELD = '________________________________'
 
 const pageSizeFor = (orientation: PrintOrientation): [number, number] =>
   orientation === 'landscape' ? A4_LANDSCAPE : A4_PORTRAIT
