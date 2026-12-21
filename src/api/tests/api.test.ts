@@ -9,6 +9,7 @@ import tokenType from './auth/tokenType'
 import dataQuery from './dataQuery'
 import externalLogin from './auth/externalLogin'
 import account from './account'
+import user2FA from './user2FA'
 
 declare global {
   var api: ApiTest
@@ -38,4 +39,5 @@ describe('API Tests', () => {
   dataQuery()
   externalLogin()
   account()
+  user2FA()
 })

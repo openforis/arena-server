@@ -97,6 +97,7 @@ export const ExternalLoginTokens = {
   maxAgeMsByKind: {
     flow: expiresInSecondsByPurpose[TokenPurpose.flow] * 1000,
     pendingTwoFactor: expiresInSecondsByPurpose[TokenPurpose.pendingTwoFactor] * 1000,
+    ticket: expiresInSecondsByPurpose[TokenPurpose.ticket] * 1000,
     testResult: expiresInSecondsByPurpose[TokenPurpose.testResult] * 1000,
   },
   signFlow: (flow: ExternalLoginFlow): string => sign(TokenPurpose.flow, flow),
