@@ -79,7 +79,7 @@ const loginTests = (): void =>
       const surveyId = await insertSurveyAsCurrentOfUserWithoutRoles()
       const serviceRegistry = ServiceRegistry.getInstance()
       serviceRegistry.registerService(ServerServiceType.surveyDataMigration, {
-        isPending: async ({ surveyId: surveyIdParam }: { surveyId: number }) => surveyIdParam === surveyId,
+        isPending: ({ surveyId: surveyIdParam }: { surveyId: number }) => Promise.resolve(surveyIdParam === surveyId),
       })
       try {
         const { body } = await globalThis.api
