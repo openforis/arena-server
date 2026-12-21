@@ -8,7 +8,6 @@ export type { ClusterEvent } from './clusterBus'
 
 export {
   DB,
-  DBMigrator,
   SqlSelectBuilder,
   SQLs,
   Schemata,
@@ -31,7 +30,9 @@ export {
   TableUserGroup,
   TableUserGroupUser,
 } from './db'
-export type { BaseProtocol, SurveySchemaMigrationNotifier, SurveySchemaMigrationNotifierParams } from './db'
+export type { BaseProtocol } from './db'
+export { DBMigrator } from './db/dbMigrator'
+export type { SurveySchemaMigrationNotifier, SurveySchemaMigrationNotifierParams } from './db/dbMigrator'
 
 export { Logger } from './log'
 

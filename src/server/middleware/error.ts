@@ -2,7 +2,7 @@ import { ErrorRequestHandler, Express, NextFunction, Request, Response } from 'e
 
 import { Logger } from '../../log'
 import { Responses } from '../../utils'
-import { ExpressInitializer } from '../expressInitializer'
+import type { ExpressInitializer } from '../expressInitializer'
 
 const logger: Logger = new Logger('Error Middleware')
 

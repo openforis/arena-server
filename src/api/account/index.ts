@@ -2,8 +2,8 @@ import { Express, Request, Response } from 'express'
 
 import { ArenaUser, ServiceRegistry } from '@openforis/arena-core'
 
-import { ExpressInitializer, ServerServiceType } from '../../server'
-import { UserAccessService } from '../../service'
+import type { ExpressInitializer } from '../../server/expressInitializer'
+import { UserAccessService, ServerServiceType } from '../../service'
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
 

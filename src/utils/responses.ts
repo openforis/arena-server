@@ -1,5 +1,5 @@
 import { Response } from 'express'
-import { ServerErrorCode, UnauthorizedError } from '../server/error'
+import { ServerErrorCode, UnauthorizedError } from './serverError'
 
 enum Status {
   ok = 'ok',

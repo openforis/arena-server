@@ -1,6 +1,6 @@
 import { Response } from 'express'
 
-import { ServerError, ServerErrorCode, UnauthorizedError } from '../../server/error'
+import { ServerError, ServerErrorCode, UnauthorizedError } from '../serverError'
 import { Responses } from '../responses'
 
 const mockResponse = () => {

@@ -1,5 +1,5 @@
 import { Objects } from '@openforis/arena-core'
-import { Table } from '../table'
+import type { Table } from '../table'
 import { SqlBuilder } from './sqlBuilder'
 
 export class SqlJoinBuilder extends SqlBuilder {

@@ -1,5 +1,5 @@
-import { Table } from '../table'
-import { ColumnType } from './type'
+import type { Table } from '../table'
+import type { ColumnType } from './type'
 
 export class Column {
   readonly columnName: string

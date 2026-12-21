@@ -1,7 +1,7 @@
 import { Express } from 'express'
 import rateLimit from 'express-rate-limit'
 
-import { ExpressInitializer } from '../expressInitializer'
+import type { ExpressInitializer } from '../expressInitializer'
 import { ProcessEnv } from '../../processEnv'
 import { ApiEndpoint } from '../../api/endpoint'
 import { Logger } from '../../log'

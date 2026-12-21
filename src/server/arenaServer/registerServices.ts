@@ -13,8 +13,8 @@ import {
   UserGroupServiceServer,
   AuthProviderServiceServer,
   UserAccessServiceServer,
+  ServerServiceType,
 } from '../../service'
-import { ServerServiceType } from './serverServiceType'
 
 export const registerServices = (): ServiceRegistry =>
   ServiceRegistry.getInstance()

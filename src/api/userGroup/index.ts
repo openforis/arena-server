@@ -1,6 +1,6 @@
 import { Express } from 'express'
 
-import { ExpressInitializer } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { UserGroupCreate } from './create'
 import { UserGroupRead } from './read'
 import { UserGroupUpdate } from './update'

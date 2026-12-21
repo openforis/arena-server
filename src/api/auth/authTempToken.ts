@@ -1,7 +1,7 @@
 import { ServiceRegistry } from '@openforis/arena-core'
 
-import { ExpressInitializer, ServerServiceType } from '../../server'
-import { UserTempAuthTokenService } from '../../service'
+import type { ExpressInitializer } from '../../server/expressInitializer'
+import { UserTempAuthTokenService, ServerServiceType } from '../../service'
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
 

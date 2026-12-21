@@ -6,9 +6,8 @@ import {
   ArenaUserGroupProps,
 } from '@openforis/arena-core'
 
-import { ServerError, ServerErrorCode } from '../../server'
-import { ServerServiceType } from '../../server/arenaServer/serverServiceType'
-import { UserGroupService } from '../../service'
+import { ServerError, ServerErrorCode } from '../../utils'
+import { UserGroupService, ServerServiceType } from '../../service'
 
 export const getUserGroupService = (): UserGroupService =>
   ServiceRegistry.getInstance().getService(ServerServiceType.userGroup) as UserGroupService
