@@ -125,27 +125,25 @@ const authenticationSuccessful = ({
   res,
   next,
   user,
-  callback,
+  onSuccess,
 }: {
   req: Request
   res: Response
   next: NextFunction
   user: ArenaUser
-  callback?: () => void
+  onSuccess?: () => void
 }) =>
   req.logIn(user, { session: false }, async (err) => {
     if (err) {
       next(err)
-      callback?.()
-    } else {
-      try {
-        const authToken = await createSessionTokens({ req, res, userUuid: user.uuid })
-        await sendUser({ res, req, user, authToken })
-      } catch (error) {
-        next(error)
-      } finally {
-        callback?.()
-      }
+      return
+    }
+    try {
+      const authToken = await createSessionTokens({ req, res, userUuid: user.uuid })
+      await sendUser({ res, req, user, authToken })
+      onSuccess?.()
+    } catch (error) {
+      next(error)
     }
   })
 
@@ -241,7 +239,7 @@ export const AuthLogin: ExpressInitializer = {
           res,
           next,
           user,
-          callback: () => {
+          onSuccess: () => {
             // notify via WebSocket that temp login was successful
             WebSocketServer.notifyUser(userUuid, WebSocketEvent.tempLoginSuccessful, { token, userUuid })
           },

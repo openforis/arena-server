@@ -1,7 +1,9 @@
 import { Paragraph } from 'docx'
 
 import type { ArenaNodeDefCode } from '@openforis/arena-core'
-import { RecordNodeValues, Surveys } from '@openforis/arena-core'
+import { RecordNodeValues } from '@openforis/arena-core'
+
+import { getCodeAttributeItems, isCodeCheckboxLayout } from '../../../docExport/common'
 
 import {
   checkboxRun,
@@ -16,12 +18,11 @@ import type { AttributeRenderer } from './types'
 
 export const renderCode: AttributeRenderer = ({ nodeDef, context, node }) => {
   const codeDef = nodeDef as ArenaNodeDefCode
-  const { survey, lang } = context
-  const items = survey.refData ? Surveys.getCategoryItemsByNodeDef({ survey, nodeDef: codeDef }) : []
+  const { lang, cycle } = context
+  const items = getCodeAttributeItems(codeDef, context, node)
 
   const lbl = label(codeDef, lang)
-  const isCheckboxLayout =
-    codeDef.props?.layout && Object.values(codeDef.props.layout).some((l: any) => l?.renderType === 'checkbox')
+  const isCheckboxLayout = isCodeCheckboxLayout(codeDef, cycle)
   const selectedItemUuid = node ? RecordNodeValues.getItemUuid(node) : undefined
   const showAsCheckboxes = (isCheckboxLayout || items.length <= 8) && items.length > 0
 

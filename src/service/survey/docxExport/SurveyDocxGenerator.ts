@@ -105,12 +105,20 @@ const calcFooterMarginTwips = (footerImage: SurveyDocImageData | undefined, page
 const toDocxOrientation = (orientation: PrintOrientation): (typeof PageOrientation)[keyof typeof PageOrientation] =>
   orientation === 'landscape' ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT
 
+/**
+ * Builds header slots for a DOCX section.
+ * With a title page (first section with page numbering), page 1 uses the "first" header, so it needs the image too.
+ */
 const buildHeadersConfig = (
   headerImage: SurveyDocImageData | undefined,
-  allPagesImageInHeader: boolean
+  allPagesImageInHeader: boolean,
+  titlePage: boolean
 ): { first?: Header; default?: Header } => {
   if (!allPagesImageInHeader || !headerImage) return {}
-  return { default: buildDocxImageHeader(headerImage) }
+  return {
+    ...(titlePage ? { first: buildDocxImageHeader(headerImage) } : {}),
+    default: buildDocxImageHeader(headerImage),
+  }
 }
 
 /**
@@ -154,7 +162,6 @@ const generateSurveyDocx = async (options: SurveyDocxOptions): Promise<SurveyDoc
   const allPagesImageInHeader = Boolean(headerImage && !headerOnFirstPageOnly)
   const headerMarginTwips = allPagesImageInHeader ? imageHeightToTwips(headerImage!.height) + DOCX_MARGIN_GAP_TWIPS : 0
   const footerMarginTwips = calcFooterMarginTwips(footerImage, pageNumbering)
-  const headersConfig = buildHeadersConfig(headerImage, allPagesImageInHeader)
 
   const doc = new Document({
     styles: {
@@ -168,9 +175,10 @@ const generateSurveyDocx = async (options: SurveyDocxOptions): Promise<SurveyDoc
     },
     sections: docSections.map((section, index) => {
       const isFirstSection = index === 0
+      const titlePage = pageNumbering && isFirstSection
+      const headersConfig = buildHeadersConfig(headerImage, allPagesImageInHeader, titlePage)
       const footersConfig = buildFootersConfig(footerImage, pageNumbering, isFirstSection)
-      const topMargin =
-        DOCX_BASE_MARGIN_TWIPS + (isFirstSection || !headerOnFirstPageOnly ? headerMarginTwips : 0)
+      const topMargin = DOCX_BASE_MARGIN_TWIPS + (isFirstSection || !headerOnFirstPageOnly ? headerMarginTwips : 0)
       const firstSectionDecorations: Paragraph[] = []
       if (isFirstSection && headerImage && headerOnFirstPageOnly) {
         firstSectionDecorations.push(buildDocxImageParagraph(headerImage, DOCX_MARGIN_GAP_TWIPS))
@@ -196,7 +204,7 @@ const generateSurveyDocx = async (options: SurveyDocxOptions): Promise<SurveyDoc
               right: 1080,
             },
           },
-          ...(pageNumbering && isFirstSection ? { titlePage: true } : {}),
+          ...(titlePage ? { titlePage: true } : {}),
         },
         ...(Object.keys(headersConfig).length > 0 ? { headers: headersConfig } : {}),
         ...(Object.keys(footersConfig).length > 0 ? { footers: footersConfig } : {}),

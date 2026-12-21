@@ -51,7 +51,7 @@ export class SqlUpdateBuilder extends SqlBuilder {
     const parts: Array<string> = [`UPDATE ${this._update}`, `SET ${this._set.map(_buildSetValue).join(', ')}`]
 
     if (!Objects.isEmpty(this._where)) {
-      parts.push(`WHERE ${this._where.join(' ')}`)
+      parts.push(`WHERE ${this._where.join(' AND ')}`)
     }
 
     if (!Objects.isEmpty(this._returning)) {

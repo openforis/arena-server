@@ -27,7 +27,10 @@ export const runWithClusterLock = (params: { lockName: string; fn: () => Promise
       logger.error(`error running task under cluster lock "${lockName}": ${error}`)
       throw error
     } finally {
-      await task.one('SELECT pg_advisory_unlock(hashtext($1))', [lockName])
+      // an unlock error must not hide the error thrown by fn
+      await task
+        .one('SELECT pg_advisory_unlock(hashtext($1))', [lockName])
+        .catch((error) => logger.error(`error releasing cluster lock "${lockName}": ${error}`))
     }
   })
 }

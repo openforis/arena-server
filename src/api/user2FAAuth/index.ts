@@ -144,6 +144,9 @@ export const User2FAAuthApi: ExpressInitializer = {
           await service.removeDevice({ deviceUuid, userUuid: user.uuid })
           return res.json({ success: true })
         } catch (error: any) {
+          if (error.message === User2FAServiceErrorMessageKeys.deviceNotFound) {
+            return res.status(400).json({ message: error.message })
+          }
           return Responses.sendError(res, error)
         }
       }

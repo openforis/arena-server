@@ -31,7 +31,7 @@ export const failOrphanedByInstanceId = async (instanceId: string, client: BaseP
     .set(table.status, '$/status/')
     .set(table.props, `${table.props} || $/props/::jsonb`)
     .set(table.dateModified, `(now() AT TIME ZONE 'UTC')`)
-    .where(`${table.instanceId} = $/instanceId/ AND ${table.status} IN ($/activeStatuses:csv/)`)
+    .where(`${table.instanceId} = $/instanceId/`, `${table.status} IN ($/activeStatuses:csv/)`)
     .build()
 
   const result = await client.result(sql, { status: JobStatus.failed, props, instanceId, activeStatuses })

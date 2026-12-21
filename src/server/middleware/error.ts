@@ -12,9 +12,14 @@ export const ErrorMiddleware: ExpressInitializer = {
       error: Error,
       _request: Request,
       response: Response,
-      _next: NextFunction
+      next: NextFunction
     ) => {
       logger.error(error.stack)
+      // the response cannot be changed anymore: let Express close the connection
+      if (response.headersSent) {
+        next(error)
+        return
+      }
       Responses.sendError(response, error)
     }
     express.use(errorRequestHandler)

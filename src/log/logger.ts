@@ -1,6 +1,23 @@
+import { inspect } from 'node:util'
+
 import { LogLevel } from './logLevel'
 import { getLogger } from './log4js'
 import { ProcessEnv } from '../processEnv'
+
+const stringifyObject = (msg: object): string => {
+  try {
+    return JSON.stringify(msg)
+  } catch {
+    // e.g. circular references
+    return inspect(msg, { breakLength: Infinity })
+  }
+}
+
+const msgToString = (msg: any): string => {
+  if (msg instanceof Error) return msg.stack ?? msg.message
+  if (typeof msg === 'object' && msg !== null) return stringifyObject(msg)
+  return String(msg)
+}
 
 /**
  * Logger class with custom prefix.
@@ -19,7 +36,7 @@ export class Logger {
 
   private log(level: LogLevel, msgs: Array<any>): void {
     if (Logger.isLevelEnabled(level)) {
-      const msgString = msgs.map((msg) => (typeof msg === 'object' ? JSON.stringify(msg) : msg)).join(' ')
+      const msgString = msgs.map(msgToString).join(' ')
       Logger.LOGGER.log(level, `${this.prefix} - ${msgString}`)
     }
   }

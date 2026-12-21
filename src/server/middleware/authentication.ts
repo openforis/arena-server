@@ -10,7 +10,6 @@ import {
   ArenaUser,
   ArenaUserAuthTokenPayload,
   ArenaUserService,
-  UserStatus,
   Validator,
   ValidatorErrorKeys,
 } from '@openforis/arena-core'
@@ -88,11 +87,6 @@ const _verifyCallback: VerifyFunctionWithRequest = async (_, email, password, do
 
     if (!user) {
       sendError(ValidatorErrorKeys.user.userNotFound)
-      return
-    }
-
-    if (user.status === UserStatus.FORCE_CHANGE_PASSWORD) {
-      sendError(ValidatorErrorKeys.user.passwordChangeRequired)
       return
     }
 

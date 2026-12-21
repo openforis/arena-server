@@ -256,7 +256,10 @@ const removeDevice = async (
   client: BaseProtocol = DB
 ): Promise<void> => {
   const { deviceUuid, userUuid } = options
-  await User2FADeviceRepository.deleteByDeviceUuid({ deviceUuid, userUuid }, client)
+  const deletedCount = await User2FADeviceRepository.deleteByDeviceUuid({ deviceUuid, userUuid }, client)
+  if (deletedCount === 0) {
+    throw new Error(User2FAServiceErrorMessageKeys.deviceNotFound)
+  }
 }
 
 /**

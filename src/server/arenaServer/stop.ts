@@ -8,21 +8,24 @@ const logger: Logger = new Logger('Arena server')
 
 export const onShutdown = async (): Promise<void> => {
   logger.info(`server shutting down`)
-  await WebSocketServer.shutdown()
-  await DB.$pool.end()
+  try {
+    await WebSocketServer.shutdown()
+  } finally {
+    await DB.$pool.end()
+  }
 }
 
-export const stop = (server: Server): Promise<void> =>
-  new Promise<void>((resolve, reject) => {
-    server.once('close', async () => {
-      await onShutdown()
-      resolve()
-    })
-
-    server.close((error: Error | undefined) => {
-      if (error) {
-        logger.error(error)
-        reject(error)
-      }
-    })
-  })
+export const stop = async (server: Server): Promise<void> => {
+  const serverClosed = new Promise<Error | undefined>((resolve) => server.close(resolve))
+  // closes the WebSocket connections, which would keep the HTTP server from closing; requests in progress can still
+  // use the DB, closed only by onShutdown
+  await WebSocketServer.shutdown().catch((error) => logger.error(`error shutting down WebSocket server: ${error}`))
+  const closeError = await serverClosed
+  if (closeError) {
+    logger.error(`error closing server: ${closeError}`)
+  }
+  await onShutdown()
+  if (closeError) {
+    throw closeError
+  }
+}

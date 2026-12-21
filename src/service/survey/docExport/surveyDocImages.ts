@@ -3,7 +3,7 @@ import sizeOf from 'image-size'
 import { calculateScaledDimensions, getImageDimensions } from '../docxExport/ImageUtils'
 import type { SurveyDocOptions } from './types'
 
-type DocxImageType = 'jpg' | 'png' | 'gif' | 'bmp'
+export type DocxImageType = 'jpg' | 'png' | 'gif' | 'bmp'
 
 const DOCX_IMAGE_TYPE_BY_FORMAT: Record<string, DocxImageType> = {
   jpg: 'jpg',
@@ -47,7 +47,8 @@ const fetchSurveyDocImage = async (
   fileUuid: string | undefined,
   fileProvider: SurveyDocOptions['fileProvider'],
   maxWidth: number,
-  maxHeight: number
+  maxHeight: number,
+  allowedTypes?: DocxImageType[]
 ): Promise<SurveyDocImageData | undefined> => {
   if (!fileUuid || !fileProvider) {
     return undefined
@@ -56,7 +57,7 @@ const fetchSurveyDocImage = async (
   try {
     const buffer = await fileProvider(fileUuid)
     const docxType = getDocxImageTypeFromBuffer(buffer)
-    if (!docxType) {
+    if (!docxType || (allowedTypes && !allowedTypes.includes(docxType))) {
       return undefined
     }
 
@@ -78,13 +79,13 @@ const fetchSurveyDocImage = async (
 
 export const fetchSurveyDocImages = async (
   options: Pick<SurveyDocOptions, 'fileProvider' | 'headerImageFileUuid' | 'footerImageFileUuid'>,
-  limits: { maxWidth?: number; maxHeight?: number } = {}
+  limits: { maxWidth?: number; maxHeight?: number; allowedTypes?: DocxImageType[] } = {}
 ): Promise<{ headerImage?: SurveyDocImageData; footerImage?: SurveyDocImageData }> => {
   const { fileProvider, headerImageFileUuid, footerImageFileUuid } = options
-  const { maxWidth = DOC_CONTENT_MAX_WIDTH, maxHeight = DOC_HEADER_FOOTER_MAX_HEIGHT } = limits
+  const { maxWidth = DOC_CONTENT_MAX_WIDTH, maxHeight = DOC_HEADER_FOOTER_MAX_HEIGHT, allowedTypes } = limits
   const [headerImage, footerImage] = await Promise.all([
-    fetchSurveyDocImage(headerImageFileUuid, fileProvider, maxWidth, maxHeight),
-    fetchSurveyDocImage(footerImageFileUuid, fileProvider, maxWidth, maxHeight),
+    fetchSurveyDocImage(headerImageFileUuid, fileProvider, maxWidth, maxHeight, allowedTypes),
+    fetchSurveyDocImage(footerImageFileUuid, fileProvider, maxWidth, maxHeight, allowedTypes),
   ])
 
   return { headerImage, footerImage }
