@@ -5,20 +5,23 @@ declare global {
   var api: ApiTest
 }
 
-// the sign-in is recorded after the response is sent: retried until it is there
-const fetchSignInsUntilNotEmpty = async (attemptsLeft = 20): Promise<any[]> => {
+// the sign-in is recorded after the response is sent: retried until the predicate is satisfied
+const fetchSignInsUntil = async (predicate: (list: any[]) => boolean, attemptsLeft = 20): Promise<any[]> => {
   const { body } = await globalThis.api.get(ApiEndpoint.account.signIns()).expect(200)
-  if (body.list.length > 0 || attemptsLeft <= 1) return body.list
+  if (predicate(body.list) || attemptsLeft <= 1) return body.list
   await new Promise((resolve) => setTimeout(resolve, 100))
-  return fetchSignInsUntilNotEmpty(attemptsLeft - 1)
+  return fetchSignInsUntil(predicate, attemptsLeft - 1)
 }
+
+const fetchSignInsUntilNotEmpty = (): Promise<any[]> => fetchSignInsUntil((list) => list.length > 0)
 
 const accountApiTests = (): void =>
   describe('Account activity', () => {
     test('sign-ins of the current user, with email and password', async () => {
       await globalThis.api.login()
 
-      const signIns = await fetchSignInsUntilNotEmpty()
+      // other tests (e.g. external login) can have recorded a sign-in of the same user before this one
+      const signIns = await fetchSignInsUntil((list) => list[0]?.authProvider === null)
       expect(signIns.length).toBeGreaterThan(0)
       const [latest] = signIns
       expect(latest.authProvider).toBeNull()

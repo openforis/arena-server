@@ -23,13 +23,12 @@ export const get = async (options: SurveyGetOptions, client = DB): Promise<Arena
   const survey = await SurveyRepository.get(repoOptions, client)
   const surveyId = survey.id!
 
-  const surveyCycles = Surveys.getCycleKeys(
-    backup ? { ...survey, props: { ...survey.props, ...survey.propsDraft } } : survey
-  )
-
   if (!nodeDefOptions) {
     return survey
   }
+  const surveyCycles = Surveys.getCycleKeys(
+    backup ? { ...survey, props: { ...survey.props, ...survey.propsDraft } } : survey
+  )
   const nodeDefsArray = await NodeDefRepository.getNodeDefsBySurveyId({ surveyId, ...nodeDefOptions }, client)
 
   const nodeDefsDictionary: ArenaNodeDefMap = {}

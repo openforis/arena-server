@@ -1,4 +1,4 @@
-import { ArenaMessage, MessageStatus } from '@openforis/arena-core'
+import { ArenaMessage, MessageNotificationType, MessageStatus } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, SqlSelectBuilder } from '../../db'
 import { TableMessage } from '../../db/table/schemaPublic/message'
@@ -51,6 +51,25 @@ export const getAllSent = (client: BaseProtocol = DB): Promise<ArenaMessage[]> =
     .build()
 
   return client.map<ArenaMessage>(sql, [MessageStatus.Sent], transformCallback)
+}
+
+/**
+ * Returns the sent messages to be shown as push notifications.
+ */
+export const getAllSentPushNotifications = (client: BaseProtocol = DB): Promise<ArenaMessage[]> => {
+  const table = new TableMessage()
+
+  const sql = new SqlSelectBuilder()
+    .select(table.uuid, table.status, table.props, table.createdByUserUuid, table.dateCreated, table.dateModified)
+    .from(table)
+    .where(`${table.status} = $1`, `${table.props} -> 'notificationTypes' ? $2`)
+    .build()
+
+  return client.map<ArenaMessage>(
+    sql,
+    [MessageStatus.Sent, MessageNotificationType.PushNotification],
+    transformCallback
+  )
 }
 
 /**

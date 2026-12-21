@@ -1,21 +1,16 @@
 import { BaseProtocol, DB, DBs, SqlUpdateBuilder, TableUser2FADevice } from '../../db'
 import { User2FADevice } from '../../model'
 
-/**
- * Updates a 2FA device.
- *
- * @param options - The 2FA device data to update
- * @param client - Database client
- */
-export const update = (
-  options: Partial<User2FADevice> & { uuid: string },
-  client: BaseProtocol = DB
-): Promise<User2FADevice> => {
+type User2FADeviceUpdate = Partial<User2FADevice> & { uuid: string }
+
+const buildUpdateQuery = (
+  options: User2FADeviceUpdate,
+  userUuid?: string
+): { sql: string; values: Record<string, any> } => {
   const { uuid, deviceName, secret, enabled, backupCodes } = options
 
   const table = new TableUser2FADevice()
 
-  const updateBuilder = new SqlUpdateBuilder().update(table)
   const valuesByColumn: Record<string, any> = {}
 
   if (deviceName !== undefined) {
@@ -33,18 +28,42 @@ export const update = (
   // Always update dateModified
   valuesByColumn[table.dateModified.columnName] = new Date()
 
-  // UUID is used in WHERE clause
-  const whereClauseValuesByColumnName: Record<string, any> = {
-    [table.uuid.columnName]: uuid,
+  const conditions = [`${table.uuid} = $/uuid/`]
+  if (userUuid !== undefined) {
+    conditions.push(`${table.userUuid} = $/userUuid/`)
   }
 
-  const sql = updateBuilder
+  const sql = new SqlUpdateBuilder()
+    .update(table)
     .setColumnNames(Object.keys(valuesByColumn))
-    .where(`${table.uuid} = $/uuid/`)
+    .where(...conditions)
     .returning(...table.columns)
     .build()
 
-  return client.one<User2FADevice>(sql, { ...valuesByColumn, ...whereClauseValuesByColumnName }, (row) =>
-    DBs.transformCallback({ row })
-  )
+  return { sql, values: { ...valuesByColumn, uuid, userUuid } }
+}
+
+/**
+ * Updates a 2FA device.
+ *
+ * @param options - The 2FA device data to update
+ * @param client - Database client
+ */
+export const update = (options: User2FADeviceUpdate, client: BaseProtocol = DB): Promise<User2FADevice> => {
+  const { sql, values } = buildUpdateQuery(options)
+  return client.one<User2FADevice>(sql, values, (row) => DBs.transformCallback({ row }))
+}
+
+/**
+ * Updates a 2FA device of the specified user.
+ *
+ * @returns The updated device, or null if the user has no device with the specified uuid.
+ */
+export const updateUserDevice = (
+  options: User2FADeviceUpdate & { userUuid: string },
+  client: BaseProtocol = DB
+): Promise<User2FADevice | null> => {
+  const { userUuid, ...deviceUpdate } = options
+  const { sql, values } = buildUpdateQuery(deviceUpdate, userUuid)
+  return client.oneOrNone<User2FADevice>(sql, values, (row) => DBs.transformCallback({ row }))
 }

@@ -18,7 +18,7 @@ export const UserGroupDelete: ExpressInitializer = {
         try {
           const { surveyId, groupUuid } = Requests.getParams(req)
 
-          await getUserGroupBelongingToSurvey({ surveyId, groupUuid })
+          await getUserGroupBelongingToSurvey({ res, surveyId, groupUuid })
 
           const service = getUserGroupService()
           const userGroupDeleted = await service.deleteItem({ uuid: groupUuid })
@@ -37,7 +37,7 @@ export const UserGroupDelete: ExpressInitializer = {
         try {
           const { surveyId, groupUuid, userUuid } = Requests.getParams(req)
 
-          await getUserGroupBelongingToSurvey({ surveyId, groupUuid })
+          await getUserGroupBelongingToSurvey({ res, surveyId, groupUuid })
 
           const service = getUserGroupService()
           await service.removeMember({ groupUuid, userUuid })

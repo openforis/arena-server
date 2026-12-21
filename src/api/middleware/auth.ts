@@ -5,6 +5,7 @@ import {
   ArenaRecordService,
   ServiceRegistry,
   ServiceType,
+  ArenaSurvey,
   ArenaSurveyService,
   ArenaUser,
   ArenaUserAuthTokenService,
@@ -52,11 +53,13 @@ const requirePermission = (permissionFn: PermissionFn) => (req: Request, _res: R
 }
 
 const requireSurveyPermission =
-  (permissionFn: PermissionFn) => async (req: Request, _res: Response, next: NextFunction) => {
+  (permissionFn: PermissionFn) => async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { surveyId } = Requests.getParams(req)
       const service = ServiceRegistry.getInstance().getService(ServiceType.survey) as ArenaSurveyService
       const survey = await service.get({ surveyId })
+      // reused by the route handlers (see getRequestSurvey)
+      res.locals.survey = survey
 
       checkPermission(req, next, permissionFn, survey)
     } catch (error) {
@@ -103,8 +106,10 @@ const requireUserPermission =
       const serviceRegistry = ServiceRegistry.getInstance()
       const surveyService = serviceRegistry.getService(ServiceType.survey) as ArenaSurveyService
       const userService = serviceRegistry.getService(ServiceType.user) as ArenaUserService
-      const survey = surveyId ? await surveyService.get({ surveyId }) : undefined
-      const userToEdit = await userService.get({ userUuid })
+      const [survey, userToEdit] = await Promise.all([
+        surveyId ? surveyService.get({ surveyId }) : undefined,
+        userService.get({ userUuid }),
+      ])
 
       checkPermission(req, next, permissionFn, survey, userToEdit)
     } catch (error) {
@@ -152,6 +157,14 @@ const requireDownloadToken = (req: Request, res: Response, next: NextFunction) =
   }
 }
 
+/**
+ * Returns the survey loaded by a survey permission middleware for the request, if it is the one with the given id.
+ */
+export const getRequestSurvey = (res: Response, surveyId: number | string): ArenaSurvey | undefined => {
+  const survey: ArenaSurvey | undefined = res.locals.survey
+  return survey?.id === Number(surveyId) ? survey : undefined
+}
+
 export const ApiAuthMiddleware = {
   requireLoggedInUser,
 
@@ -186,7 +199,7 @@ export const ApiAuthMiddleware = {
   // User
   requireUserNameViewPermission: requireUserPermission(Authorizer.canViewOtherUsersNameInSameSurvey),
   requireUsersAllViewPermission: requirePermission(Authorizer.canViewAllUsers),
-  requireUserCreatePermission: requireUserPermission(Authorizer.canCreateUsers),
+  requireUserCreatePermission: requirePermission(Authorizer.canCreateUsers),
   requireUserInvitePermission: requireSurveyPermission(Authorizer.canInviteUsers),
   requireUserViewPermission: requireUserPermission(Authorizer.canViewUser),
   requireUserEditPermission: requireUserPermission(Authorizer.canEditUser),

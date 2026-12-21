@@ -17,7 +17,8 @@ import {
 import {
   DOCX_BASE_MARGIN_TWIPS,
   DOCX_MARGIN_GAP_TWIPS,
-  fetchSurveyDocImages,
+  buildSurveyDocImages,
+  fetchSurveyDocImageBuffers,
   imageHeightToTwips,
   isHeaderOnFirstPageOnly,
   isPageNumberingEnabled,
@@ -149,11 +150,13 @@ const generateSurveyDocx = async (options: SurveyDocxOptions): Promise<SurveyDoc
   const { readOnly } = options
   const pageNumbering = isPageNumberingEnabled(options)
   const renderer = new DocxSurveyDocRenderer()
+  // fetched while the survey is walked
+  const imageBuffersPromise = fetchSurveyDocImageBuffers(options)
   const { sections, surveyName } = await walkSurvey(options, renderer)
   const documentDefault = options.orientation ?? DEFAULT_PRINT_ORIENTATION
   const docSections: SurveyDocSection<DocChild>[] =
     sections.length > 0 ? sections : [{ orientation: documentDefault, elements: [] }]
-  const { headerImage, footerImage } = await fetchSurveyDocImages(options)
+  const { headerImage, footerImage } = buildSurveyDocImages(await imageBuffersPromise)
   const headerOnFirstPageOnly = isHeaderOnFirstPageOnly(options)
 
   // When header is first-page-only, embed it as a body paragraph so pages 2+ keep only the
