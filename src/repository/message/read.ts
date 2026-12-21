@@ -28,7 +28,7 @@ export const getAll = (client: BaseProtocol = DB): Promise<ArenaMessage[]> => {
   const table = new TableMessage()
 
   const sql = new SqlSelectBuilder()
-    .select(table.uuid, table.status, table.props, table.createdByUserUuid, table.dateCreated, table.dateModified)
+    .select(...table.columns)
     .from(table)
     .build()
 
@@ -45,7 +45,7 @@ export const getAllSent = (client: BaseProtocol = DB): Promise<ArenaMessage[]> =
   const table = new TableMessage()
 
   const sql = new SqlSelectBuilder()
-    .select(table.uuid, table.status, table.props, table.createdByUserUuid, table.dateCreated, table.dateModified)
+    .select(...table.columns)
     .from(table)
     .where(`${table.status} = $1`)
     .build()
@@ -60,7 +60,7 @@ export const getAllSentPushNotifications = (client: BaseProtocol = DB): Promise<
   const table = new TableMessage()
 
   const sql = new SqlSelectBuilder()
-    .select(table.uuid, table.status, table.props, table.createdByUserUuid, table.dateCreated, table.dateModified)
+    .select(...table.columns)
     .from(table)
     .where(`${table.status} = $1`, `${table.props} -> 'notificationTypes' ? $2`)
     .build()
@@ -83,7 +83,7 @@ export const getByUuid = (uuid: string, client: BaseProtocol = DB): Promise<Aren
   const table = new TableMessage()
 
   const sql = new SqlSelectBuilder()
-    .select(table.uuid, table.status, table.props, table.createdByUserUuid, table.dateCreated, table.dateModified)
+    .select(...table.columns)
     .from(table)
     .where(`${table.uuid} = $1`)
     .build()

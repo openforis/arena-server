@@ -64,7 +64,7 @@ export {
 } from './repository'
 export type { JobRow, JobWorkerRow } from './repository'
 
-export type { SurveyDocxOptions, SurveyPdfOptions } from './service/survey'
+export type { SurveyDocxOptions, SurveyDocxResult, SurveyPdfOptions, SurveyPdfResult } from './service/survey'
 export type { SurveyDataMigrationService, AuthProviderService, AuthProviderInput, UserAccessService } from './service'
 export { AuthProviderErrorKeys } from './service'
 export { ExternalLoginErrorKeys } from './service/externalLogin'

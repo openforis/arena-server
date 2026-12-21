@@ -11,6 +11,7 @@ import {
 import { User2FADeviceRepository } from '../../repository'
 import { BaseProtocol, DB } from '../../db'
 import { ProcessEnv } from '../../processEnv'
+import { ServerError, ServerErrorCode } from '../../utils'
 
 const ENCRYPTION_VERSION = 'v1'
 const backupCodeHashRounds = 10
@@ -210,7 +211,7 @@ const getDeviceSafe = async (
   const device = await User2FADeviceRepository.getByDeviceUuid({ deviceUuid, userUuid }, client)
 
   if (!device) {
-    throw new Error(User2FAServiceErrorMessageKeys.deviceNotFound)
+    throw new ServerError(User2FAServiceErrorMessageKeys.deviceNotFound, undefined, ServerErrorCode.NOT_FOUND)
   }
   return device
 }
@@ -221,7 +222,7 @@ const updateUserDeviceSafe = async (
 ): Promise<User2FADevice> => {
   const device = await User2FADeviceRepository.updateUserDevice(options, client)
   if (!device) {
-    throw new Error(User2FAServiceErrorMessageKeys.deviceNotFound)
+    throw new ServerError(User2FAServiceErrorMessageKeys.deviceNotFound, undefined, ServerErrorCode.NOT_FOUND)
   }
   return device
 }
@@ -261,7 +262,11 @@ const verifyDevice = async (
   // Verify the provided tokens against the secret
   const isValid = token1 !== token2 && [token1, token2].every((token) => verifyToken({ secret, token }))
   if (!isValid) {
-    throw new Error(User2FAServiceErrorMessageKeys.invalidVerificationCode)
+    throw new ServerError(
+      User2FAServiceErrorMessageKeys.invalidVerificationCode,
+      undefined,
+      ServerErrorCode.BAD_REQUEST
+    )
   }
   // Enable the device
   const enabled = true
@@ -282,7 +287,7 @@ const removeDevice = async (
   const { deviceUuid, userUuid } = options
   const deletedCount = await User2FADeviceRepository.deleteByDeviceUuid({ deviceUuid, userUuid }, client)
   if (deletedCount === 0) {
-    throw new Error(User2FAServiceErrorMessageKeys.deviceNotFound)
+    throw new ServerError(User2FAServiceErrorMessageKeys.deviceNotFound, undefined, ServerErrorCode.NOT_FOUND)
   }
 }
 

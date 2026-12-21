@@ -21,7 +21,7 @@ export const getAll = (params: { surveyId: number }, client: BaseProtocol = DB):
     .from(table)
     .build()
 
-  return client.map<ArenaDataQuerySummary>(sql, [surveyId], (row) => DBs.transformCallback({ row }))
+  return client.map<ArenaDataQuerySummary>(sql, [], (row) => DBs.transformCallback({ row }))
 }
 
 /**

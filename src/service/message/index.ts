@@ -10,7 +10,7 @@ export interface MessageService extends ArenaService {
 
   deleteByUuid(uuid: string, client?: BaseProtocol): Promise<ArenaMessage | null>
 
-  count(): Promise<number>
+  count(client?: BaseProtocol): Promise<number>
 
   getAll(client?: BaseProtocol): Promise<ArenaMessage[]>
 

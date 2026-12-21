@@ -1,6 +1,8 @@
 import os from 'node:os'
 import path from 'node:path'
 
+const defaultPgPort = 5432
+
 const removeTrailingSlashes = (value: string): string => {
   let result = value
   while (result.endsWith('/')) result = result.slice(0, -1)
@@ -135,7 +137,7 @@ export const buildProcessEnv = (env: NodeJS.ProcessEnv = process.env) => {
     pgUser,
     pgPassword,
     pgHost,
-    pgPort: Number(pgPort),
+    pgPort: Number(pgPort) || defaultPgPort,
     pgDatabase,
     pgSsl: isTrue(env.PGSSL),
     pgSslAllowUnauthorized: isTrue(env.PGSSL_ALLOW_UNAUTHORIZED),
@@ -222,7 +224,7 @@ export const buildProcessEnv = (env: NodeJS.ProcessEnv = process.env) => {
     fileStorageAwsS3BucketRegion,
 
     // Job queue
-    jobQueueConcurrency: env.JOB_QUEUE_CONCURRENCY || 3,
+    jobQueueConcurrency: Number(env.JOB_QUEUE_CONCURRENCY) || 3,
 
     // WHISP
     whispApiKey: env.WHISP_API_KEY,
