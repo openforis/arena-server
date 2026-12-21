@@ -354,7 +354,7 @@ const walkEntityAsTable = <T>(
 
 // ─── Children Dispatcher ─────────────────────────────────────────────────────
 
-export const walkEntityChildren = async <T>(
+const walkEntityChildren = async <T>(
   renderer: SurveyDocRenderer<T>,
   entityDef: ArenaNodeDefEntity,
   context: RenderContext,
@@ -453,7 +453,7 @@ const walkEntityNodes = async <T>(
 
 // ─── Main Entity Def Walker ───────────────────────────────────────────────────
 
-export const walkEntityDef = async <T>(
+const walkEntityDef = async <T>(
   renderer: SurveyDocRenderer<T>,
   entityDef: ArenaNodeDefEntity,
   context: RenderContext,

@@ -138,6 +138,30 @@ describe('walkSurvey', () => {
     expect(elements.slice(gridIndex + 1)).toEqual(['H:tree|BREAK', 'A:tree_id'])
   })
 
+  test('grid cell limits: computed for the orientation of the section', async () => {
+    const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef('cluster', integerDef('cluster_id').key(), integerDef('cluster_size'))
+    ).build()
+    const rootDef = Surveys.getNodeDefRoot({ survey }) as ArenaNodeDefEntity
+    const childUuids = ['cluster_id', 'cluster_size'].map((name) => Surveys.getNodeDefByName({ survey, name }).uuid)
+    setLayoutChildren(rootDef, childUuids)
+    const orientations: PrintOrientation[] = []
+    const renderer: SurveyDocRenderer<string> = {
+      ...gridRenderer,
+      getGridCellLimits: (_columnCount, _columnSpan, orientation) => {
+        orientations.push(orientation)
+        return undefined
+      },
+    }
+
+    await walkSurvey({ survey, i18n, cycle, orientation: 'landscape' }, renderer)
+
+    expect(orientations.length).toBeGreaterThan(0)
+    expect(orientations.every((orientation) => orientation === 'landscape')).toBe(true)
+  })
+
   test('full export default: one portrait section with survey title', async () => {
     const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
     const survey = await new SurveyBuilder(user, entityDef('cluster', integerDef('cluster_id').key())).build()

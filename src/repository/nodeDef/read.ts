@@ -1,6 +1,6 @@
 import { Objects, Strings } from '@openforis/arena-core'
 import type { ArenaNodeDefPropsAdvanced } from '@openforis/arena-core'
-import { DB, DBs, Schemata } from '../../db'
+import { BaseProtocol, DB, DBs, TableNodeDef } from '../../db'
 
 const nodeDefSelectFields = `id, uuid, parent_uuid, type, deleted, analysis, virtual, 
   ${DBs.selectDate('date_created')}, ${DBs.selectDate('date_modified')}, 
@@ -82,13 +82,13 @@ export type NodeDefinitionFetchParams = NodeDefRowTransformOptions & {
   includeAnalysis?: boolean
 }
 
-export const getNodeDefsBySurveyId = (params: NodeDefinitionFetchParams, client = DB) => {
+export const getNodeDefsBySurveyId = (params: NodeDefinitionFetchParams, client: BaseProtocol = DB) => {
   const { surveyId, cycle, draft, includeDeleted = false, backup = false, includeAnalysis = true } = params
 
   return client.map(
     `
     SELECT ${nodeDefSelectFields}
-    FROM ${Schemata.getSchemaSurvey(surveyId)}.node_def 
+    FROM ${new TableNodeDef(surveyId).nameQualified} 
     WHERE TRUE
       ${
         cycle

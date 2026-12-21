@@ -1,3 +1,5 @@
+import { UUIDs } from '@openforis/arena-core'
+
 import { DB } from '../../../db'
 import { User2FADeviceRepository } from '../../../repository'
 import { User2FAServiceServer } from '../../../service'
@@ -63,6 +65,12 @@ const user2FATests = (): void =>
         .expect(200)
 
       await expect(User2FAServiceServer.countDevices({ userUuid })).resolves.toBe(0)
+    })
+
+    test('regenerating the backup codes of an unknown device: not found', async () => {
+      const path = ApiEndpoint.user2FAAuth.regenerateBackupCodes().replace(':deviceUuid', UUIDs.v4())
+      const { body } = await globalThis.api.post(path).expect(404)
+      expect(body.key).toBe('appErrors.user2FA.deviceNotFound')
     })
   })
 

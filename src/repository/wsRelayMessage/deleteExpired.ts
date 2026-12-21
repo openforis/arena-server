@@ -1,4 +1,4 @@
-import { BaseProtocol, DB, SqlDeleteBuilder, TableWsRelayMessage } from '../../db'
+import { BaseProtocol, DB, SqlDeleteBuilder, SQLs, TableWsRelayMessage } from '../../db'
 
 /**
  * Deletes relay messages older than the given TTL.
@@ -9,10 +9,7 @@ import { BaseProtocol, DB, SqlDeleteBuilder, TableWsRelayMessage } from '../../d
 export const deleteExpired = async (ttlMs: number, client: BaseProtocol = DB): Promise<number> => {
   const table = new TableWsRelayMessage()
 
-  const sql = new SqlDeleteBuilder()
-    .deleteFrom(table)
-    .whereRaw(`${table.dateCreated} < (now() AT TIME ZONE 'UTC') - ($1 || ' milliseconds')::interval`)
-    .build()
+  const sql = new SqlDeleteBuilder().deleteFrom(table).whereRaw(SQLs.olderThanMs(table.dateCreated, '$1')).build()
 
   const result = await client.result(sql, [ttlMs])
   return result.rowCount

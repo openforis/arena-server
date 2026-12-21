@@ -4,7 +4,7 @@ import { Logger } from '../../log'
 import { SurveyRepository } from '../../repository'
 import type { NodeDefinitionFetchParams } from '../../repository/nodeDef'
 import { NodeDefRepository } from '../../repository/nodeDef'
-import { DB } from '../../db'
+import { BaseProtocol, DB } from '../../db'
 
 const logger = new Logger('SurveyService.get')
 
@@ -16,7 +16,7 @@ export interface SurveyGetOptions {
   nodeDefOptions?: Omit<NodeDefinitionFetchParams, 'surveyId'> // nodeDefOptions are used to fetch node defs to be associated to the survey, if not provided node defs won't be fetched and associated
 }
 
-export const get = async (options: SurveyGetOptions, client = DB): Promise<ArenaSurvey> => {
+export const get = async (options: SurveyGetOptions, client: BaseProtocol = DB): Promise<ArenaSurvey> => {
   const { nodeDefOptions, ...repoOptions } = options
   const { backup } = repoOptions
 

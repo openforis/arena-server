@@ -1,5 +1,3 @@
-import { ServiceRegistry } from '@openforis/arena-core'
-
 import { DBMigrator } from '../../db/dbMigrator'
 import { Logger } from '../../log'
 import { ProcessEnv } from '../../processEnv'
@@ -11,12 +9,8 @@ import { stop } from './stop'
 
 const logger: Logger = new Logger('Arena server')
 
-const initServices = (): ServiceRegistry => {
-  return registerServices()
-}
-
 const init = async (options?: InitAppOptions): Promise<ArenaApp> => {
-  initServices()
+  registerServices()
   if (!ProcessEnv.disableDbMigrations) {
     await performDatabaseMigrations(options)
   }
@@ -27,7 +21,7 @@ export { ServerServiceType } from '../../service'
 
 export const ArenaServer = {
   init,
-  initServices,
+  initServices: registerServices,
   start,
   stop,
 }

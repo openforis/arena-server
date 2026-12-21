@@ -25,7 +25,7 @@ export const create = (message: Partial<ArenaMessage>, client: BaseProtocol = DB
   const sql = new SqlInsertBuilder()
     .insertInto(table)
     .valuesByColumn(valuesByColumn)
-    .returning(table.uuid, table.status, table.props, table.createdByUserUuid, table.dateCreated, table.dateModified)
+    .returning(...table.columns)
     .build()
 
   return client.one(sql, valuesByColumn, transformCallback)

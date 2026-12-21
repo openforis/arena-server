@@ -12,4 +12,8 @@ export class TableMessage extends TableSchemaPublic {
   constructor() {
     super('message')
   }
+
+  get columns(): Column[] {
+    return [this.uuid, this.status, this.props, this.createdByUserUuid, this.dateCreated, this.dateModified]
+  }
 }

@@ -87,7 +87,7 @@ export class WebSocketServer {
       // Attach userUuid to socket data for later use
       socket.data.userUuid = userUuid
 
-      this.addSocket(userUuid, socket)
+      WebSocketServer.addSocket(userUuid, socket)
 
       void recordUserAppUsage({
         userUuid,
@@ -194,7 +194,7 @@ export class WebSocketServer {
   private static addSocket(userUuid: string, socket: Socket): void {
     WebSocketServer.socketsById.set(socket.id, socket)
 
-    if (!this.socketIdsByUserUuid.has(userUuid)) {
+    if (!WebSocketServer.socketIdsByUserUuid.has(userUuid)) {
       WebSocketServer.socketIdsByUserUuid.set(userUuid, new Set())
     }
     const socketIds = WebSocketServer.socketIdsByUserUuid.get(userUuid)
