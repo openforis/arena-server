@@ -112,12 +112,19 @@ export const uploadLogFilesToS3 = async (): Promise<void> => {
   await cleanupStaleS3LogFiles(s3Storage)
 }
 
-export const startLogUploadPolling = (): void => {
-  if (!ProcessEnv.logS3Enabled) return
+// an upload error (e.g. S3 not reachable) must not become an unhandled rejection, that would stop the process
+const uploadLogFilesToS3Safe = (): Promise<void> =>
+  uploadLogFilesToS3().catch((error) => {
+    // not the app logger: it writes the files being uploaded
+    console.error(`error uploading log files to S3: ${error}`)
+  })
 
-  void uploadLogFilesToS3()
+export const startLogUploadPolling = (): Promise<void> | undefined => {
+  if (!ProcessEnv.logS3Enabled) return undefined
+
   const timer = setInterval(() => {
-    void uploadLogFilesToS3()
+    void uploadLogFilesToS3Safe()
   }, ProcessEnv.logUploadIntervalMs)
   timer.unref?.()
+  return uploadLogFilesToS3Safe()
 }

@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs'
 import { generateSync } from 'otplib'
 
 import { DB } from '../../../db'
@@ -34,6 +35,16 @@ describe('User2FAService.verifyLogin', () => {
 
     await expect(User2FAServiceServer.verifyLogin({ userUuid, token })).resolves.toBe(true)
     await expect(User2FAServiceServer.verifyLogin({ userUuid, token })).resolves.toBe(false)
+  })
+
+  test('checks a TOTP code without comparing it with the (slow to check) backup codes', async () => {
+    const compareSpy = jest.spyOn(bcrypt, 'compare')
+    try {
+      await User2FAServiceServer.verifyLogin({ userUuid, token: '000000' })
+      expect(compareSpy).not.toHaveBeenCalled()
+    } finally {
+      compareSpy.mockRestore()
+    }
   })
 
   test('accepts a backup code once, even with concurrent logins', async () => {

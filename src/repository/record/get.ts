@@ -1,6 +1,6 @@
 import { ArenaRecord } from '@openforis/arena-core'
 
-import { BaseProtocol, DB, DBs, SqlSelectBuilder, TableRecord, TableSurvey } from '../../db'
+import { BaseProtocol, DB, SqlSelectBuilder, TableRecord, TableSurvey } from '../../db'
 import { dbTransformCallback } from './transformCallback'
 
 const buildRecordFetchSql = (surveyId: number, whereConditionBuilder: (tableRecord: TableRecord) => string): string => {
@@ -21,7 +21,6 @@ const buildRecordFetchSql = (surveyId: number, whereConditionBuilder: (tableReco
       tableRecord.ownerUuid,
       tableRecord.step,
       tableRecord.cycle,
-      DBs.toChar(tableRecord.dateCreated),
       tableRecord.dateCreated,
       tableRecord.preview,
       tableRecord.validation,
