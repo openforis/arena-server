@@ -56,6 +56,6 @@ export const getManyByUuids = (
   if (uuids.length === 0) {
     return Promise.resolve([])
   }
-  const sql = buildRecordFetchSql(surveyId, (tableRecord: TableRecord) => `${tableRecord.uuid} IN ($/uuids:csv/)`)
+  const sql = buildRecordFetchSql(surveyId, (tableRecord: TableRecord) => `${tableRecord.uuid} = ANY($/uuids/::uuid[])`)
   return client.map(sql, { surveyId, uuids }, (row) => dbTransformCallback({ surveyId, row }))
 }

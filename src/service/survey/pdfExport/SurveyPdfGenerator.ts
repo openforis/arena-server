@@ -3,7 +3,8 @@ import PDFDocument from 'pdfkit'
 import {
   DOC_HEADER_FOOTER_GAP_PT,
   DOC_PAGE_EDGE_MARGIN_PT,
-  fetchSurveyDocImages,
+  buildSurveyDocImages,
+  fetchSurveyDocImageBuffers,
   isHeaderOnFirstPageOnly,
   isPageNumberingEnabled,
   type SurveyDocImageData,
@@ -384,12 +385,14 @@ const drawPageDecorations = (
 const generateSurveyPdf = async (options: SurveyPdfOptions): Promise<SurveyPdfResult> => {
   const pageNumbering = isPageNumberingEnabled(options)
   const renderer = new PdfSurveyDocRenderer()
+  // fetched while the survey is walked
+  const imageBuffersPromise = fetchSurveyDocImageBuffers(options)
   const { sections, surveyName } = await walkSurvey(options, renderer)
   const firstOrientation = sections[0]?.orientation ?? options.orientation ?? 'portrait'
   const orientations = sections.length > 0 ? sections.map((s) => s.orientation) : [firstOrientation]
   const maxContentWidth = Math.max(...orientations.map((o) => contentWidthFor(o)))
   // PDFKit supports only PNG and JPEG images
-  const { headerImage, footerImage } = await fetchSurveyDocImages(options, {
+  const { headerImage, footerImage } = buildSurveyDocImages(await imageBuffersPromise, {
     maxWidth: maxContentWidth,
     allowedTypes: ['png', 'jpg'],
   })

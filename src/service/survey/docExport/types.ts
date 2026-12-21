@@ -50,6 +50,8 @@ export interface RenderContext {
   i18n: ArenaI18n
   record?: ArenaRecord
   fileProvider?: (fileUuid: string) => Promise<Buffer>
+  /** Values computed only once in an export (e.g. sorted child definitions, category items). */
+  cache?: Map<string, unknown>
 }
 
 export interface RenderLimits {

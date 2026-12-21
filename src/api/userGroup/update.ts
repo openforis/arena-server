@@ -19,7 +19,7 @@ export const UserGroupUpdate: ExpressInitializer = {
           const { surveyId, groupUuid } = Requests.getParams(req)
           const { props } = req.body
 
-          const { surveyUuid } = await getUserGroupBelongingToSurvey({ surveyId, groupUuid })
+          const { surveyUuid } = await getUserGroupBelongingToSurvey({ res, surveyId, groupUuid })
           const propsSanitized = await sanitizeReadableGroupUuids({ surveyUuid, groupUuid, props })
 
           const service = getUserGroupService()
