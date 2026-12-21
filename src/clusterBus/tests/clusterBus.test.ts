@@ -64,6 +64,24 @@ describe('ClusterBus', () => {
     expect(received[0].targetId).toBe('after-reconnect')
   }, 15_000)
 
+  test('init retries the LISTEN connection when it cannot be established', async () => {
+    await ClusterBus.shutdown()
+    const connectSpy = jest.spyOn(DB, 'connect').mockRejectedValueOnce(new Error('DB not reachable'))
+    try {
+      await expect(ClusterBus.init()).resolves.toBeUndefined()
+    } finally {
+      connectSpy.mockRestore()
+    }
+    const getListenConnection = (): unknown => (ClusterBus as any).listenConnection
+    expect(getListenConnection()).toBeNull()
+
+    await waitFor(() => getListenConnection() !== null, 10_000)
+
+    await ClusterBus.publish({ targetType: 'test', targetId: 'after-retry', eventType: 'ping', message: {} })
+    await waitFor(() => received.length === 1)
+    expect(received[0].targetId).toBe('after-retry')
+  }, 15_000)
+
   test('publish never throws, even if the event cannot be delivered', async () => {
     const circular: Record<string, unknown> = {}
     circular.self = circular // not JSON-serializable
