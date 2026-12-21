@@ -5,7 +5,7 @@ import type { GridRow, SurveyDocRenderer } from '../docExport/SurveyDocRenderer'
 import type { AttributeRendererArgs, RenderLimits } from '../docExport/types'
 import type { PdfElement } from './PdfElement'
 
-const PDF_IMAGE_TYPES: DocImageType[] = ['png', 'jpg']
+const PDF_IMAGE_TYPES: ReadonlySet<DocImageType> = new Set(['png', 'jpg'])
 
 const toPdfField = ({
   label,
@@ -29,7 +29,7 @@ const toPdfElements = (view: AttributeView, depth: number): PdfElement[] => {
     case 'image': {
       const { label, fileName, buffer, type, width, height } = view
       // pdfkit embeds only png and jpg images
-      return PDF_IMAGE_TYPES.includes(type)
+      return PDF_IMAGE_TYPES.has(type)
         ? [{ kind: 'image', label, buffer, width, height }]
         : [{ kind: 'fieldRow', label, value: fileName }]
     }
