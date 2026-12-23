@@ -1,4 +1,4 @@
-import { ArenaMessage, MessageNotificationType, MessageStatus } from '@openforis/arena-core'
+import { ArenaMessage, MessageNotificationType, MessageStatus, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, SqlSelectBuilder } from '../../db'
 import { TableMessage } from '../../db/table/schemaPublic/message'
@@ -79,7 +79,7 @@ export const getAllSentPushNotifications = (client: BaseProtocol = DB): Promise<
  * @param client - Database client.
  * @returns Promise that resolves to a message or null if not found.
  */
-export const getByUuid = (uuid: string, client: BaseProtocol = DB): Promise<ArenaMessage | null> => {
+export const getByUuid = (uuid: ArenaUuid, client: BaseProtocol = DB): Promise<ArenaMessage | null> => {
   const table = new TableMessage()
 
   const sql = new SqlSelectBuilder()

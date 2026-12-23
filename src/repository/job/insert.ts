@@ -1,4 +1,4 @@
-import { JobStatus } from '@openforis/arena-core'
+import { JobStatus, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, SqlInsertBuilder, TableJob } from '../../db'
 import { ProcessEnv } from '../../processEnv'
@@ -14,7 +14,7 @@ import { JobRow, transformCallback } from './utils'
  * @param client - Database client
  */
 export const insert = (
-  params: { uuid: string; userUuid: string; surveyId?: number; type: string; params?: Record<string, unknown> },
+  params: { uuid: ArenaUuid; userUuid: ArenaUuid; surveyId?: number; type: string; params?: Record<string, unknown> },
   client: BaseProtocol = DB
 ): Promise<JobRow> => {
   const { uuid, userUuid, surveyId = null, type, params: jobParams = null } = params

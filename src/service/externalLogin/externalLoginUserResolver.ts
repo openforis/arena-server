@@ -1,4 +1,4 @@
-import { UserStatus } from '@openforis/arena-core'
+import { UserStatus, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB } from '../../db'
 import { AuthProvider, ExternalIdentity, UserExternalIdentity } from '../../model'
@@ -18,7 +18,7 @@ export const ExternalLoginErrorKeys = {
   invalidTwoFactorCode: 'externalLogin.invalidTwoFactorCode',
 }
 
-export type ExternalLoginResolution = { userUuid: string; linked: boolean; accepted: boolean } | { errorKey: string }
+export type ExternalLoginResolution = { userUuid: ArenaUuid; linked: boolean; accepted: boolean } | { errorKey: string }
 
 type ResolveParams = {
   provider: AuthProvider
@@ -40,7 +40,7 @@ export const isEmailDomainAllowed = (provider: AuthProvider, identity: ExternalI
 }
 
 const linkIdentity = async (
-  params: ResolveParams & { userUuid: string },
+  params: ResolveParams & { userUuid: ArenaUuid },
   client: BaseProtocol
 ): Promise<string | null> => {
   const { provider, identity, userUuid, dryRun } = params
@@ -118,7 +118,7 @@ const resolveLogin = async (params: ResolveParams, client: BaseProtocol): Promis
  * Invitation mode: the invitation link proves the ownership of the invited email, so the provider email may differ.
  */
 const resolveInvitation = async (
-  params: ResolveParams & { invitationUuid: string; name?: string },
+  params: ResolveParams & { invitationUuid: ArenaUuid; name?: string },
   client: BaseProtocol
 ): Promise<ExternalLoginResolution> => {
   const { provider, identity, invitationUuid, name, dryRun } = params
@@ -142,7 +142,7 @@ const resolveInvitation = async (
  * Link mode: a logged-in user links the identity to their account; no email match is needed.
  */
 const resolveLink = async (
-  params: ResolveParams & { userUuid: string },
+  params: ResolveParams & { userUuid: ArenaUuid },
   client: BaseProtocol
 ): Promise<ExternalLoginResolution> => {
   const { provider, identity, userUuid } = params
@@ -159,8 +159,10 @@ const resolveLink = async (
 
 export const ExternalLoginUserResolver = {
   resolveLogin: (params: ResolveParams, client: BaseProtocol = DB) => client.tx((tx) => resolveLogin(params, tx)),
-  resolveInvitation: (params: ResolveParams & { invitationUuid: string; name?: string }, client: BaseProtocol = DB) =>
-    client.tx((tx) => resolveInvitation(params, tx)),
-  resolveLink: (params: ResolveParams & { userUuid: string }, client: BaseProtocol = DB) =>
+  resolveInvitation: (
+    params: ResolveParams & { invitationUuid: ArenaUuid; name?: string },
+    client: BaseProtocol = DB
+  ) => client.tx((tx) => resolveInvitation(params, tx)),
+  resolveLink: (params: ResolveParams & { userUuid: ArenaUuid }, client: BaseProtocol = DB) =>
     client.tx((tx) => resolveLink(params, tx)),
 }

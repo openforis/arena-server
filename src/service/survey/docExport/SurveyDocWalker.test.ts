@@ -138,6 +138,37 @@ describe('walkSurvey', () => {
     expect(elements.slice(gridIndex + 1)).toEqual(['H:tree|BREAK', 'A:tree_id'])
   })
 
+  test('full export: own page entities found in different grid cells follow the grid in the order of its cells', async () => {
+    const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef(
+        'cluster',
+        integerDef('cluster_id').key(),
+        entityDef('plot', integerDef('slow'), entityDef('tree', integerDef('tree_id'))),
+        entityDef('soil', integerDef('fast'), entityDef('layer', integerDef('layer_id')))
+      )
+    ).build()
+    const getEntityDef = (name: string) => Surveys.getNodeDefByName({ survey, name }) as ArenaNodeDefEntity
+    const [plotDef, soilDef] = [getEntityDef('plot'), getEntityDef('soil')]
+    setLayoutChildren(Surveys.getNodeDefRoot({ survey }) as ArenaNodeDefEntity, [plotDef.uuid, soilDef.uuid])
+    setOwnPage(getEntityDef('tree'), plotDef)
+    setOwnPage(getEntityDef('layer'), soilDef)
+    // e.g. an image that takes long to be fetched
+    const renderer: SurveyDocRenderer<string> = {
+      ...gridRenderer,
+      renderAttribute: async (args) => {
+        if (args.nodeDef.props.name === 'slow') await new Promise((resolve) => setTimeout(resolve, 50))
+        return gridRenderer.renderAttribute(args)
+      },
+    }
+
+    const { sections } = await walkSurvey({ survey, i18n, cycle }, renderer)
+
+    const elements = sections.flatMap((section) => section.elements)
+    expect(elements.filter((el) => el.startsWith('H:'))).toEqual(['H:tree|BREAK', 'H:layer|BREAK'])
+  })
+
   test('grid cell limits: computed for the orientation of the section', async () => {
     const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
     const survey = await new SurveyBuilder(

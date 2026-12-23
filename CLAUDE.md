@@ -72,6 +72,8 @@ Arena Server is a Node.js/Express/PostgreSQL backend service library for the Ope
 - Modular API structure: Auth, DataQuery, Info, Message, User2FAAuth, UserGroup
 - Each module implements `ExpressInitializer` interface with `init(express)` method
 - `ApiEndpoint` and `ApiAuthMiddleware` utilities for route definition
+- Async handlers and middleware don't catch errors to pass them to `next`: Express 5 does it with their rejections (only callbacks of other libraries, e.g. passport, still have to)
+- Services are obtained with the getters in `src/api/services.ts`, resolved at every call because the app registers its own implementation of some of them
 - Middleware in `src/server/middleware/` handles cross-cutting concerns
 
 **Jobs**
@@ -127,6 +129,8 @@ docker container restart arena-db
 **Express Initializers**: All API modules and middleware follow the `ExpressInitializer` pattern with an `init(express: Express)` method
 
 **Database Schemas**: Multi-schema architecture (`public` and `survey`) with separate migration paths
+
+**UUIDs**: Use `ArenaUuid` (from `@openforis/arena-core`, an alias of `string`) for every field, parameter, return value, map key or collection item holding a UUID (`uuid`, `userUuid`, `surveyUuid`, `Map<ArenaUuid, ...>`, `ArenaUuid[]`, ...)
 
 **TypeScript Strictness**: Full strict mode enabled - all type issues must be resolved
 

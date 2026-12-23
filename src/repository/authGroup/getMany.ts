@@ -1,7 +1,7 @@
-import { Objects, ArenaUserAuthGroup } from '@openforis/arena-core'
+import { Objects, ArenaUserAuthGroup, ArenaUuid } from '@openforis/arena-core'
 import { BaseProtocol, DB, SqlJoinBuilder, SqlSelectBuilder, TableAuthGroup, TableAuthGroupUser } from '../../db'
 
-export const getMany = (options: { userUuid: string }, client: BaseProtocol = DB): Promise<ArenaUserAuthGroup[]> => {
+export const getMany = (options: { userUuid: ArenaUuid }, client: BaseProtocol = DB): Promise<ArenaUserAuthGroup[]> => {
   if (!('userUuid' in options)) throw new Error(`missingParams, ${JSON.stringify(options)}`)
   const { userUuid } = options
 

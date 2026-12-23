@@ -1,86 +1,51 @@
 import { Express } from 'express'
 
-import { ServiceRegistry } from '@openforis/arena-core'
-
 import type { ExpressInitializer } from '../../server/expressInitializer'
-import { type MessageService, ServerServiceType } from '../../service'
 
 import { ApiEndpoint } from '../endpoint'
 import { ApiAuthMiddleware } from '../middleware'
+import { getMessageService } from '../services'
 import { Requests } from '../../utils'
 
 const { requireAdminPermission, requireLoggedInUser } = ApiAuthMiddleware
 
-const getService = (): MessageService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.message) as MessageService
-
 export const MessageRead: ExpressInitializer = {
   init: (express: Express): void => {
     // ==== READ ====
-    express.get(ApiEndpoint.message.messagesCount(), requireAdminPermission, async (_req, res, next) => {
-      try {
-        const service = getService()
+    express.get(ApiEndpoint.message.messagesCount(), requireAdminPermission, async (_req, res) => {
+      const count = await getMessageService().count()
 
-        const count = await service.count()
-
-        res.json({ count })
-      } catch (error) {
-        next(error)
-      }
+      res.json({ count })
     })
 
-    express.get(ApiEndpoint.message.messages(), requireAdminPermission, async (_req, res, next) => {
-      try {
-        const service = getService()
+    express.get(ApiEndpoint.message.messages(), requireAdminPermission, async (_req, res) => {
+      const list = await getMessageService().getAll()
 
-        const list = await service.getAll()
-
-        res.json({ list })
-      } catch (error) {
-        next(error)
-      }
+      res.json({ list })
     })
 
-    express.get(ApiEndpoint.message.message(':uuid'), requireAdminPermission, async (req, res, next) => {
-      try {
-        const { uuid } = Requests.getParams(req)
+    express.get(ApiEndpoint.message.message(':uuid'), requireAdminPermission, async (req, res) => {
+      const { uuid } = Requests.getParams(req)
 
-        const service = getService()
+      const message = await getMessageService().getByUuid(uuid)
 
-        const message = await service.getByUuid(uuid)
-
-        res.json({ message })
-      } catch (error) {
-        next(error)
-      }
+      res.json({ message })
     })
 
-    express.get(ApiEndpoint.message.messagesNotifiedToUserCount(), requireLoggedInUser, async (req, res, next) => {
-      try {
-        const service = getService()
+    express.get(ApiEndpoint.message.messagesNotifiedToUserCount(), requireLoggedInUser, async (req, res) => {
+      const user = Requests.getUser(req)
 
-        const user = Requests.getUser(req)
+      const list = await getMessageService().getNotifiedToUser(user)
 
-        const list = await service.getNotifiedToUser(user)
-
-        res.json({ count: list.length })
-      } catch (error) {
-        next(error)
-      }
+      res.json({ count: list.length })
     })
 
-    express.get(ApiEndpoint.message.messagesNotifiedToUser(), requireLoggedInUser, async (req, res, next) => {
-      try {
-        const service = getService()
+    express.get(ApiEndpoint.message.messagesNotifiedToUser(), requireLoggedInUser, async (req, res) => {
+      const user = Requests.getUser(req)
 
-        const user = Requests.getUser(req)
+      const list = await getMessageService().getNotifiedToUser(user)
 
-        const list = await service.getNotifiedToUser(user)
-
-        res.json({ list })
-      } catch (error) {
-        next(error)
-      }
+      res.json({ list })
     })
   },
 }

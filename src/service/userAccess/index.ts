@@ -1,4 +1,4 @@
-import { ArenaAppInfo, ArenaAppPlatform } from '@openforis/arena-core'
+import { ArenaAppInfo, ArenaAppPlatform, ArenaUuid } from '@openforis/arena-core'
 
 import { Logger } from '../../log'
 import { lookupCountry } from '../geoIp'
@@ -44,7 +44,7 @@ export const sanitizeAppInfo = (appInfo?: Partial<ArenaAppInfo> | null): ArenaAp
  * Never throws: an error is only logged, so that it cannot break the sign-in or the connection.
  */
 export const recordUserAppUsage = async (params: {
-  userUuid: string
+  userUuid: ArenaUuid
   type: UserAppUsageType
   appInfo?: Partial<ArenaAppInfo> | null
   ipAddress?: string | null
@@ -71,7 +71,7 @@ export const recordUserAppUsage = async (params: {
  * Never throws: an error is only logged, so that it cannot break the sign-in.
  */
 export const recordUserSignIn = async (params: {
-  userUuid: string
+  userUuid: ArenaUuid
   authProvider?: string | null
   appInfo?: Partial<ArenaAppInfo> | null
   ipAddress?: string | null
@@ -100,14 +100,14 @@ export const fetchUserSignIns = ({
   userUuid,
   limit = defaultSignInsLimit,
 }: {
-  userUuid: string
+  userUuid: ArenaUuid
   limit?: number
 }): Promise<UserSignIn[]> => UserSignInRepository.fetchByUserUuid({ userUuid, limit })
 
 /**
  * Fetches the open sessions of a user (one per valid refresh token), the most recently active first.
  */
-export const fetchUserSessions = async ({ userUuid }: { userUuid: string }): Promise<UserSession[]> => {
+export const fetchUserSessions = async ({ userUuid }: { userUuid: ArenaUuid }): Promise<UserSession[]> => {
   const refreshTokens = await UserRefreshTokenRepository.fetchActiveByUserUuid(userUuid)
   return Promise.all(
     refreshTokens.map(async ({ uuid, dateCreated, expiresAt, props }) => {

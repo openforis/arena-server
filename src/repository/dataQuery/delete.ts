@@ -1,9 +1,9 @@
-import { ArenaDataQuerySummary } from '@openforis/arena-core'
+import { ArenaDataQuerySummary, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, DBs, SqlDeleteBuilder, TableDataQuery } from '../../db'
 
 export const deleteItem = (
-  params: { surveyId: number; uuid: string },
+  params: { surveyId: number; uuid: ArenaUuid },
   client: BaseProtocol = DB
 ): Promise<ArenaDataQuerySummary | null> => {
   const { surveyId, uuid } = params

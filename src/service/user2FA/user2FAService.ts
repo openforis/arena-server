@@ -12,6 +12,7 @@ import { User2FADeviceRepository } from '../../repository'
 import { BaseProtocol, DB } from '../../db'
 import { ProcessEnv } from '../../processEnv'
 import { ServerError, ServerErrorCode } from '../../utils'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 const ENCRYPTION_VERSION = 'v1'
 const backupCodeHashRounds = 10
@@ -169,7 +170,7 @@ const to2FADeviceForClient = (device: User2FADevice): User2FADeviceForClient => 
  * Initiates 2FA setup for a new device (generates secret and QR code but doesn't enable it yet).
  */
 const addDevice = async (options: {
-  userUuid: string
+  userUuid: ArenaUuid
   userEmail: string
   deviceName: string
   client?: BaseProtocol
@@ -202,8 +203,8 @@ const addDevice = async (options: {
 
 const getDeviceSafe = async (
   options: {
-    deviceUuid: string
-    userUuid: string
+    deviceUuid: ArenaUuid
+    userUuid: ArenaUuid
   },
   client: BaseProtocol
 ): Promise<User2FADevice> => {
@@ -217,7 +218,7 @@ const getDeviceSafe = async (
 }
 
 const updateUserDeviceSafe = async (
-  options: Partial<User2FADevice> & { uuid: string; userUuid: string },
+  options: Partial<User2FADevice> & { uuid: ArenaUuid; userUuid: ArenaUuid },
   client: BaseProtocol
 ): Promise<User2FADevice> => {
   const device = await User2FADeviceRepository.updateUserDevice(options, client)
@@ -232,8 +233,8 @@ const updateUserDeviceSafe = async (
  */
 const getDevice = async (
   options: {
-    deviceUuid: string
-    userUuid: string
+    deviceUuid: ArenaUuid
+    userUuid: ArenaUuid
   },
   client: BaseProtocol = DB
 ): Promise<User2FADeviceForClient> => {
@@ -247,8 +248,8 @@ const getDevice = async (
  */
 const verifyDevice = async (
   options: {
-    deviceUuid: string
-    userUuid: string
+    deviceUuid: ArenaUuid
+    userUuid: ArenaUuid
     token1: string
     token2: string
   },
@@ -279,8 +280,8 @@ const verifyDevice = async (
  */
 const removeDevice = async (
   options: {
-    deviceUuid: string
-    userUuid: string
+    deviceUuid: ArenaUuid
+    userUuid: ArenaUuid
   },
   client: BaseProtocol = DB
 ): Promise<void> => {
@@ -294,7 +295,7 @@ const removeDevice = async (
 /**
  * Disables all 2FA devices for a user.
  */
-const disableAll = async (options: { userUuid: string; client?: BaseProtocol }): Promise<void> => {
+const disableAll = async (options: { userUuid: ArenaUuid; client?: BaseProtocol }): Promise<void> => {
   const { userUuid, client = DB } = options
 
   await User2FADeviceRepository.deleteByUserUuid(userUuid, client)
@@ -303,7 +304,7 @@ const disableAll = async (options: { userUuid: string; client?: BaseProtocol }):
 /**
  * Counts the number of 2FA devices for a user.
  */
-const countDevices = async (options: { userUuid: string; client?: BaseProtocol }): Promise<number> => {
+const countDevices = async (options: { userUuid: ArenaUuid; client?: BaseProtocol }): Promise<number> => {
   const { userUuid, client = DB } = options
 
   return User2FADeviceRepository.countByUserUuid(userUuid, client)
@@ -312,7 +313,10 @@ const countDevices = async (options: { userUuid: string; client?: BaseProtocol }
 /**
  * Gets all 2FA devices for a user.
  */
-const getDevices = async (options: { userUuid: string; client?: BaseProtocol }): Promise<User2FADeviceForClient[]> => {
+const getDevices = async (options: {
+  userUuid: ArenaUuid
+  client?: BaseProtocol
+}): Promise<User2FADeviceForClient[]> => {
   const { userUuid, client = DB } = options
 
   const devices = await User2FADeviceRepository.getByUserUuid(userUuid, client)
@@ -323,7 +327,7 @@ const getDevices = async (options: { userUuid: string; client?: BaseProtocol }):
 /**
  * Checks if user has any enabled 2FA devices.
  */
-const hasEnabledDevices = async (options: { userUuid: string; client?: BaseProtocol }): Promise<boolean> => {
+const hasEnabledDevices = async (options: { userUuid: ArenaUuid; client?: BaseProtocol }): Promise<boolean> => {
   const { userUuid, client = DB } = options
 
   const enabledDevices = await User2FADeviceRepository.getEnabledByUserUuid(userUuid, client)
@@ -334,7 +338,7 @@ const hasEnabledDevices = async (options: { userUuid: string; client?: BaseProto
 /**
  * Gets the enabled 2FA devices of a user, to be passed to verifyLogin.
  */
-const getEnabledDevices = async (options: { userUuid: string; client?: BaseProtocol }): Promise<User2FADevice[]> => {
+const getEnabledDevices = async (options: { userUuid: ArenaUuid; client?: BaseProtocol }): Promise<User2FADevice[]> => {
   const { userUuid, client = DB } = options
   return User2FADeviceRepository.getEnabledByUserUuid(userUuid, client)
 }
@@ -343,7 +347,7 @@ const getEnabledDevices = async (options: { userUuid: string; client?: BaseProto
  * Verifies a login attempt with 2FA against any enabled device.
  */
 const verifyLogin = async (options: {
-  userUuid: string
+  userUuid: ArenaUuid
   token: string
   /** Enabled devices of the user, when already fetched. */
   enabledDevices?: User2FADevice[]
@@ -389,8 +393,8 @@ const verifyLogin = async (options: {
  */
 const regenerateBackupCodes = async (
   options: {
-    deviceUuid: string
-    userUuid: string
+    deviceUuid: ArenaUuid
+    userUuid: ArenaUuid
   },
   client: BaseProtocol = DB
 ): Promise<string[]> => {
@@ -409,9 +413,9 @@ const regenerateBackupCodes = async (
  */
 const updateDeviceName = async (
   options: {
-    deviceUuid: string
+    deviceUuid: ArenaUuid
     deviceName: string
-    userUuid: string
+    userUuid: ArenaUuid
   },
   client: BaseProtocol = DB
 ): Promise<User2FADeviceForClient> => {

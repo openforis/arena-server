@@ -1,4 +1,4 @@
-import { ArenaService } from '@openforis/arena-core'
+import { ArenaService, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB } from '../../db'
 import { Logger } from '../../log'
@@ -213,7 +213,7 @@ const getLinkedUsersCountByProvider = (): Promise<Record<string, number>> =>
 const getUsersWithoutOtherSignInMethod = (id: string) =>
   UserExternalIdentityRepository.getUsersWithoutOtherSignInMethod(id)
 
-const getUserIdentities = (userUuid: string): Promise<UserExternalIdentity[]> =>
+const getUserIdentities = (userUuid: ArenaUuid): Promise<UserExternalIdentity[]> =>
   UserExternalIdentityRepository.getByUserUuid(userUuid)
 
 /**
@@ -221,7 +221,7 @@ const getUserIdentities = (userUuid: string): Promise<UserExternalIdentity[]> =>
  * unless allowLastMethod is true (system admin confirmation).
  */
 const unlinkUserIdentity = (
-  params: { userUuid: string; identityId: string; allowLastMethod?: boolean },
+  params: { userUuid: ArenaUuid; identityId: string; allowLastMethod?: boolean },
   client: BaseProtocol = DB
 ): Promise<UserExternalIdentity> =>
   client.tx(async (tx) => {
@@ -257,10 +257,10 @@ export interface AuthProviderService extends ArenaService {
   setIcon(params: { id: string; file: Buffer | null; mime: string | null }, client?: BaseProtocol): Promise<void>
   getIcon(id: string): Promise<{ file: Buffer; mime: string } | null>
   getLinkedUsersCountByProvider(): Promise<Record<string, number>>
-  getUsersWithoutOtherSignInMethod(id: string): Promise<{ uuid: string; name: string | null; email: string }[]>
-  getUserIdentities(userUuid: string): Promise<UserExternalIdentity[]>
+  getUsersWithoutOtherSignInMethod(id: string): Promise<{ uuid: ArenaUuid; name: string | null; email: string }[]>
+  getUserIdentities(userUuid: ArenaUuid): Promise<UserExternalIdentity[]>
   unlinkUserIdentity(
-    params: { userUuid: string; identityId: string; allowLastMethod?: boolean },
+    params: { userUuid: ArenaUuid; identityId: string; allowLastMethod?: boolean },
     client?: BaseProtocol
   ): Promise<UserExternalIdentity>
   invalidateCache(): void

@@ -1,4 +1,4 @@
-import { ArenaDataQuerySummary } from '@openforis/arena-core'
+import { ArenaDataQuerySummary, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, DBs, SqlSelectBuilder, TableDataQuery } from '../../db'
 import { SqlSelectCountBuilder } from '../../db/sql'
@@ -33,7 +33,7 @@ export const getAll = (params: { surveyId: number }, client: BaseProtocol = DB):
 export const getByUuid = (
   params: {
     surveyId: number
-    uuid: string
+    uuid: ArenaUuid
   },
   client: BaseProtocol = DB
 ): Promise<ArenaDataQuerySummary> => {

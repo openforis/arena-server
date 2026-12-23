@@ -2,18 +2,14 @@ import { NextFunction, Request, Response } from 'express'
 import {
   Authorizer,
   ArenaDownloadAuthTokenPayload,
-  ArenaRecordService,
-  ServiceRegistry,
-  ServiceType,
   ArenaSurvey,
-  ArenaSurveyService,
   ArenaUser,
-  ArenaUserAuthTokenService,
   Users,
-  ArenaUserService,
+  ArenaUuid,
 } from '@openforis/arena-core'
 import { Requests, UnauthorizedError } from '../../utils'
 import { jwtDownloadTokenParamName } from '../auth/authApiCommon'
+import { getRecordService, getSurveyService, getUserAuthTokenService, getUserService } from '../services'
 
 type PermissionFn = (user: ArenaUser, ...args: Array<any>) => boolean
 
@@ -44,85 +40,55 @@ const checkPermission = (req: Request, next: NextFunction, permissionFn: Permiss
 }
 
 const requirePermission = (permissionFn: PermissionFn) => (req: Request, _res: Response, next: NextFunction) => {
-  try {
-    checkPermission(req, next, permissionFn)
-  } catch (error) {
-    next(error)
-  }
+  checkPermission(req, next, permissionFn)
 }
 
 const requireSurveyPermission =
   (permissionFn: PermissionFn) => async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { surveyId } = Requests.getParams(req)
-      const service = ServiceRegistry.getInstance().getService(ServiceType.survey) as ArenaSurveyService
-      const survey = await service.get({ surveyId })
-      // reused by the route handlers (see getRequestSurvey)
-      res.locals.survey = survey
+    const { surveyId } = Requests.getParams(req)
+    const survey = await getSurveyService().get({ surveyId })
+    // reused by the route handlers (see getRequestSurvey)
+    res.locals.survey = survey
 
-      checkPermission(req, next, permissionFn, survey)
-    } catch (error) {
-      next(error)
-    }
+    checkPermission(req, next, permissionFn, survey)
   }
 
 const requireRecordPermission =
   (permissionFn: PermissionFn) => async (req: Request, _res: Response, next: NextFunction) => {
-    try {
-      const { surveyId, recordUuid } = Requests.getParams(req)
-      const service = ServiceRegistry.getInstance().getService(ServiceType.record) as ArenaRecordService
-      const record = await service.get({ surveyId, recordUuid })
+    const { surveyId, recordUuid } = Requests.getParams(req)
+    const record = await getRecordService().get({ surveyId, recordUuid })
 
-      checkPermission(req, next, permissionFn, record)
-    } catch (error) {
-      next(error)
-    }
+    checkPermission(req, next, permissionFn, record)
   }
 
 const requireRecordsPermission =
   (permissionFn: PermissionFn) => async (req: Request, _res: Response, next: NextFunction) => {
-    try {
-      const { surveyId } = Requests.getParams(req)
-      const recordUuids: string[] = Requests.getArrayParam<string>('recordUuids')(req)
-      const user = Requests.getUser(req)
-      const service = ServiceRegistry.getInstance().getService(ServiceType.record) as ArenaRecordService
-      const records = await service.getManyByUuids({ surveyId, uuids: recordUuids })
-      const hasPermission = records.every((record) => permissionFn(user, record))
-      if (hasPermission) {
-        next()
-      } else {
-        sendUnauthorizedError({ req, next })
-      }
-    } catch (error) {
-      next(error)
+    const { surveyId } = Requests.getParams(req)
+    const recordUuids: ArenaUuid[] = Requests.getArrayParam<ArenaUuid>('recordUuids')(req)
+    const user = Requests.getUser(req)
+    const records = await getRecordService().getManyByUuids({ surveyId, uuids: recordUuids })
+    const hasPermission = records.every((record) => permissionFn(user, record))
+    if (hasPermission) {
+      next()
+    } else {
+      sendUnauthorizedError({ req, next })
     }
   }
 
 const requireUserPermission =
   (permissionFn: PermissionFn) => async (req: Request, _res: Response, next: NextFunction) => {
-    try {
-      const { surveyId, userUuid } = Requests.getParams(req)
-      const serviceRegistry = ServiceRegistry.getInstance()
-      const surveyService = serviceRegistry.getService(ServiceType.survey) as ArenaSurveyService
-      const userService = serviceRegistry.getService(ServiceType.user) as ArenaUserService
-      const [survey, userToEdit] = await Promise.all([
-        surveyId ? surveyService.get({ surveyId }) : undefined,
-        userService.get({ userUuid }),
-      ])
+    const { surveyId, userUuid } = Requests.getParams(req)
+    const [survey, userToEdit] = await Promise.all([
+      surveyId ? getSurveyService().get({ surveyId }) : undefined,
+      getUserService().get({ userUuid }),
+    ])
 
-      checkPermission(req, next, permissionFn, survey, userToEdit)
-    } catch (error) {
-      next(error)
-    }
+    checkPermission(req, next, permissionFn, survey, userToEdit)
   }
 
 const requireLoggedInUser = (req: Request, _res: Response, next: NextFunction) => {
-  try {
-    const user = Requests.getUser(req)
-    return user ? next() : sendUnauthorizedError({ req, next })
-  } catch (error) {
-    next(error)
-  }
+  const user = Requests.getUser(req)
+  return user ? next() : sendUnauthorizedError({ req, next })
 }
 
 const requireDownloadToken = (req: Request, res: Response, next: NextFunction) => {
@@ -136,9 +102,7 @@ const requireDownloadToken = (req: Request, res: Response, next: NextFunction) =
 
   try {
     // verify token
-    const serviceRegistry = ServiceRegistry.getInstance()
-    const userAuthTokenService: ArenaUserAuthTokenService = serviceRegistry.getService(ServiceType.userAuthToken)
-    const payload: ArenaDownloadAuthTokenPayload = userAuthTokenService.verifyAuthToken(token)
+    const payload: ArenaDownloadAuthTokenPayload = getUserAuthTokenService().verifyAuthToken(token)
 
     const { fileName } = payload
 

@@ -1,12 +1,13 @@
 import { BaseProtocol, DB, DBs } from '../../db'
 import { UserExternalIdentity } from '../../model'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 const selectFields = `id::text AS id, user_uuid, provider_id, issuer, subject, email, date_created, date_last_used`
 
 const transform = (row: any): UserExternalIdentity => DBs.transformCallback({ row })
 
 const insert = (
-  params: { userUuid: string; providerId: string; issuer: string; subject: string; email?: string },
+  params: { userUuid: ArenaUuid; providerId: string; issuer: string; subject: string; email?: string },
   client: BaseProtocol = DB
 ): Promise<UserExternalIdentity> => {
   const { userUuid, providerId, issuer, subject, email = null } = params
@@ -32,7 +33,7 @@ const getByIssuerAndSubject = (
     transform
   )
 
-const getByUserUuid = (userUuid: string, client: BaseProtocol = DB): Promise<UserExternalIdentity[]> =>
+const getByUserUuid = (userUuid: ArenaUuid, client: BaseProtocol = DB): Promise<UserExternalIdentity[]> =>
   client.map(
     `SELECT ${selectFields} FROM user_external_identity WHERE user_uuid = $1 ORDER BY date_created`,
     [userUuid],
@@ -40,7 +41,7 @@ const getByUserUuid = (userUuid: string, client: BaseProtocol = DB): Promise<Use
   )
 
 const getByUserUuidAndProviderId = (
-  params: { userUuid: string; providerId: string },
+  params: { userUuid: ArenaUuid; providerId: string },
   client: BaseProtocol = DB
 ): Promise<UserExternalIdentity | null> =>
   client.oneOrNone(
@@ -85,7 +86,7 @@ const deleteByProviderId = (providerId: string, client: BaseProtocol = DB): Prom
 const getUsersWithoutOtherSignInMethod = (
   providerId: string,
   client: BaseProtocol = DB
-): Promise<{ uuid: string; name: string | null; email: string }[]> =>
+): Promise<{ uuid: ArenaUuid; name: string | null; email: string }[]> =>
   client.any(
     `SELECT u.uuid, u.name, u.email
      FROM user_external_identity uei

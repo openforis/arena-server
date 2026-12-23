@@ -1,4 +1,4 @@
-import { ArenaUserAuthRefreshToken } from '@openforis/arena-core'
+import { ArenaUserAuthRefreshToken, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, DBs, SqlSelectBuilder, TableUserRefreshToken } from '../../db'
 
@@ -10,7 +10,7 @@ import { BaseProtocol, DB, DBs, SqlSelectBuilder, TableUserRefreshToken } from '
  * @param client - Database client
  */
 export const getByUuid = (
-  uuid: string,
+  uuid: ArenaUuid,
   options?: { includeRevoked?: boolean },
   client: BaseProtocol = DB
 ): Promise<ArenaUserAuthRefreshToken | null> => {

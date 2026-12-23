@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, SqlSelectBuilder, TableUser2FADevice } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Counts the number of 2FA devices for a specific user.
@@ -7,7 +8,7 @@ import { BaseProtocol, DB, SqlSelectBuilder, TableUser2FADevice } from '../../db
  * @param client Database client
  * @returns The count of 2FA devices for the user
  */
-export const countByUserUuid = async (userUuid: string, client: BaseProtocol = DB): Promise<number> => {
+export const countByUserUuid = async (userUuid: ArenaUuid, client: BaseProtocol = DB): Promise<number> => {
   const table = new TableUser2FADevice()
 
   const sql = new SqlSelectBuilder()

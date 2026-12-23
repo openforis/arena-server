@@ -1,4 +1,4 @@
-import { ArenaService, ArenaMessage, Messages, ArenaUser } from '@openforis/arena-core'
+import { ArenaService, ArenaMessage, Messages, ArenaUser, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol } from '../../db'
 import { MessageRepository } from '../../repository/message'
@@ -8,7 +8,7 @@ const { create, count, deleteByUuid, getAll, getAllSent, getByUuid, update } = M
 export interface MessageService extends ArenaService {
   create(message: Partial<ArenaMessage>, client?: BaseProtocol): Promise<ArenaMessage>
 
-  deleteByUuid(uuid: string, client?: BaseProtocol): Promise<ArenaMessage | null>
+  deleteByUuid(uuid: ArenaUuid, client?: BaseProtocol): Promise<ArenaMessage | null>
 
   count(client?: BaseProtocol): Promise<number>
 
@@ -18,10 +18,10 @@ export interface MessageService extends ArenaService {
 
   getNotifiedToUser(user: ArenaUser, client?: BaseProtocol): Promise<ArenaMessage[]>
 
-  getByUuid(uuid: string, client?: BaseProtocol): Promise<ArenaMessage | null>
+  getByUuid(uuid: ArenaUuid, client?: BaseProtocol): Promise<ArenaMessage | null>
 
   update(
-    uuid: string,
+    uuid: ArenaUuid,
     message: Partial<Omit<ArenaMessage, 'uuid' | 'createdByUserUuid' | 'dateCreated' | 'dateModified'>>,
     client?: BaseProtocol
   ): Promise<ArenaMessage>

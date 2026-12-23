@@ -1,3 +1,4 @@
+import type { ArenaUuid } from '@openforis/arena-core'
 export enum AuthProviderType {
   oidc = 'oidc',
   google = 'google',
@@ -78,7 +79,7 @@ export interface ExternalIdentity {
 
 export interface UserExternalIdentity {
   id: string
-  userUuid: string
+  userUuid: ArenaUuid
   providerId: string
   issuer: string
   subject: string

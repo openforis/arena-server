@@ -1,14 +1,13 @@
 import * as crypto from 'node:crypto'
 import { CookieOptions, Express, Request, Response } from 'express'
 
-import { ServiceRegistry, ServiceType, ArenaUser, ArenaUserService, Users, UUIDs } from '@openforis/arena-core'
+import { ArenaUser, Users, UUIDs, ArenaUuid } from '@openforis/arena-core'
 
 import { Logger } from '../../log'
 import { AuthProviderWithSecret, ExternalIdentity } from '../../model'
 import { NodeEnv, ProcessEnv } from '../../processEnv'
 import type { ExpressInitializer } from '../../server/expressInitializer'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
-import { AuthProviderService, User2FAService, ServerServiceType } from '../../service'
 import {
   ExternalLoginErrorKeys,
   ExternalLoginFlow,
@@ -23,6 +22,7 @@ import {
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
 import { ApiAuthMiddleware } from '../middleware'
+import { getAuthProviderService, getUser2FAService, getUserService } from '../services'
 import { createSessionTokens, sendUser } from './login'
 
 const logger = new Logger('ExternalLoginAPI')
@@ -36,7 +36,7 @@ const testResultCookieName = 'externalLoginTestResult'
 const paths = {
   loginSuccess: '/app/home/',
   login: '/guest/login/',
-  invitation: (invitationUuid: string) => `/guest/resetPassword/${invitationUuid}/`,
+  invitation: (invitationUuid: ArenaUuid) => `/guest/resetPassword/${invitationUuid}/`,
 }
 
 // fixed (never taken from the request), to avoid open redirects; registered by Arena Mobile as its URL scheme
@@ -46,15 +46,6 @@ const codeChallengeRegExp = /^[\w-]{43}$/
 
 // only relative app paths, to avoid open redirects
 const returnToRegExp = /^\/app\/[\w/-]{0,200}$/
-
-const getAuthProviderService = (): AuthProviderService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.authProvider) as AuthProviderService
-
-const getUser2FAService = (): User2FAService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.user2FA) as User2FAService
-
-const getUserService = (): ArenaUserService =>
-  ServiceRegistry.getInstance().getService(ServiceType.user) as ArenaUserService
 
 const cookieOptions = (maxAge: number): CookieOptions => ({
   httpOnly: true,
@@ -93,7 +84,7 @@ const getErrorRedirect = (flow: Partial<ExternalLoginFlow> | null, errorKey: str
 const getStartMode = (
   req: Request,
   providerId: string
-): { mode: ExternalLoginMode; userUuid?: string; invitationUuid?: string } | null => {
+): { mode: ExternalLoginMode; userUuid?: ArenaUuid; invitationUuid?: ArenaUuid } | null => {
   const { mode, invitation } = Requests.getParams(req)
   if (mode === ExternalLoginMode.link || mode === ExternalLoginMode.test) {
     // the ticket is in a cookie set in the browser of the user who requested it
@@ -208,7 +199,7 @@ const completeTestFlow = async (
   res.redirect(withQuery(flow.returnTo ?? '/app/home/', { externalLoginTest: flow.providerId }))
 }
 
-const isTwoFactorRequired = async (provider: AuthProviderWithSecret, userUuid: string): Promise<boolean> =>
+const isTwoFactorRequired = async (provider: AuthProviderWithSecret, userUuid: ArenaUuid): Promise<boolean> =>
   provider.requireArena2FA && getUser2FAService().hasEnabledDevices({ userUuid })
 
 const completeLogin = async (
@@ -216,7 +207,7 @@ const completeLogin = async (
   res: Response,
   flow: ExternalLoginFlow,
   provider: AuthProviderWithSecret,
-  userUuid: string
+  userUuid: ArenaUuid
 ): Promise<void> => {
   if (flow.mobileCodeChallenge) {
     // the app gets the session tokens (and is asked for the 2FA code, if required) when exchanging the code
@@ -384,31 +375,17 @@ const handleProviderIcon = async (req: Request, res: Response): Promise<void> =>
   res.send(icon.file)
 }
 
-const asyncHandler =
-  (handler: (req: Request, res: Response) => Promise<void> | void) =>
-  async (req: Request, res: Response, next: (error?: unknown) => void): Promise<void> => {
-    try {
-      await handler(req, res)
-    } catch (error) {
-      next(error)
-    }
-  }
-
 export const ExternalLoginApi: ExpressInitializer = {
   init: (express: Express): void => {
     const loginRateLimiters = ProcessEnv.loginRateLimitEnabled ? createLoginRateLimiters() : []
-    express.get(ApiEndpoint.auth.externalLoginProviders(), asyncHandler(handleProviders))
-    express.get(ApiEndpoint.auth.externalLoginProviderIcon(':providerId'), asyncHandler(handleProviderIcon))
+    express.get(ApiEndpoint.auth.externalLoginProviders(), handleProviders)
+    express.get(ApiEndpoint.auth.externalLoginProviderIcon(':providerId'), handleProviderIcon)
     // fixed paths first: they would otherwise match the provider id parameter
-    express.post(ApiEndpoint.auth.externalLoginTwoFactor(), ...loginRateLimiters, asyncHandler(handleTwoFactor))
-    express.post(ApiEndpoint.auth.externalLoginMobileToken(), ...loginRateLimiters, asyncHandler(handleMobileToken))
-    express.get(
-      ApiEndpoint.auth.externalLoginTestResult(),
-      ApiAuthMiddleware.requireAdminPermission,
-      asyncHandler(handleTestResult)
-    )
-    express.get(ApiEndpoint.auth.externalLoginStart(':providerId'), asyncHandler(handleStart))
-    express.get(ApiEndpoint.auth.externalLoginCallback(':providerId'), asyncHandler(handleCallback))
-    express.post(ApiEndpoint.auth.externalLoginTicket(':providerId'), asyncHandler(handleTicket))
+    express.post(ApiEndpoint.auth.externalLoginTwoFactor(), ...loginRateLimiters, handleTwoFactor)
+    express.post(ApiEndpoint.auth.externalLoginMobileToken(), ...loginRateLimiters, handleMobileToken)
+    express.get(ApiEndpoint.auth.externalLoginTestResult(), ApiAuthMiddleware.requireAdminPermission, handleTestResult)
+    express.get(ApiEndpoint.auth.externalLoginStart(':providerId'), handleStart)
+    express.get(ApiEndpoint.auth.externalLoginCallback(':providerId'), handleCallback)
+    express.post(ApiEndpoint.auth.externalLoginTicket(':providerId'), handleTicket)
   },
 }

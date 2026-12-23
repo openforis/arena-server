@@ -1,4 +1,4 @@
-import { ArenaService, ArenaUserGroup, ArenaUserGroupProps } from '@openforis/arena-core'
+import { ArenaService, ArenaUserGroup, ArenaUserGroupProps, ArenaUuid } from '@openforis/arena-core'
 import { BaseProtocol, DB } from '../../db'
 import { UserGroupMember, UserGroupRepository } from '../../repository/userGroup'
 
@@ -18,7 +18,7 @@ const {
 } = UserGroupRepository
 
 // the deleted group is also removed from the readable groups of the other groups of the survey
-const deleteItem = (params: { uuid: string }, client: BaseProtocol = DB): Promise<ArenaUserGroup | null> =>
+const deleteItem = (params: { uuid: ArenaUuid }, client: BaseProtocol = DB): Promise<ArenaUserGroup | null> =>
   client.tx(async (t) => {
     const deleted = await deleteItemRepository(params, t)
     if (deleted?.surveyUuid) {
@@ -28,20 +28,26 @@ const deleteItem = (params: { uuid: string }, client: BaseProtocol = DB): Promis
   })
 
 export interface UserGroupService extends ArenaService {
-  count(params: { surveyUuid: string }, client?: BaseProtocol): Promise<number>
-  getAll(params: { surveyUuid: string }, client?: BaseProtocol): Promise<ArenaUserGroup[]>
-  getByUuid(params: { uuid: string }, client?: BaseProtocol): Promise<ArenaUserGroup | null>
-  getManyByUser(params: { userUuid: string; surveyUuid?: string }, client?: BaseProtocol): Promise<ArenaUserGroup[]>
-  insert(params: { surveyUuid: string; item: Partial<ArenaUserGroup> }, client?: BaseProtocol): Promise<ArenaUserGroup>
-  update(params: { uuid: string; props: ArenaUserGroupProps }, client?: BaseProtocol): Promise<ArenaUserGroup>
-  updateProps(
-    params: { uuid: string; props: Partial<ArenaUserGroupProps> },
+  count(params: { surveyUuid: ArenaUuid }, client?: BaseProtocol): Promise<number>
+  getAll(params: { surveyUuid: ArenaUuid }, client?: BaseProtocol): Promise<ArenaUserGroup[]>
+  getByUuid(params: { uuid: ArenaUuid }, client?: BaseProtocol): Promise<ArenaUserGroup | null>
+  getManyByUser(
+    params: { userUuid: ArenaUuid; surveyUuid?: ArenaUuid },
+    client?: BaseProtocol
+  ): Promise<ArenaUserGroup[]>
+  insert(
+    params: { surveyUuid: ArenaUuid; item: Partial<ArenaUserGroup> },
     client?: BaseProtocol
   ): Promise<ArenaUserGroup>
-  deleteItem(params: { uuid: string }, client?: BaseProtocol): Promise<ArenaUserGroup | null>
-  addMember(params: { groupUuid: string; userUuid: string }, client?: BaseProtocol): Promise<null>
-  removeMember(params: { groupUuid: string; userUuid: string }, client?: BaseProtocol): Promise<null>
-  getMembers(params: { groupUuid: string }, client?: BaseProtocol): Promise<UserGroupMember[]>
+  update(params: { uuid: ArenaUuid; props: ArenaUserGroupProps }, client?: BaseProtocol): Promise<ArenaUserGroup>
+  updateProps(
+    params: { uuid: ArenaUuid; props: Partial<ArenaUserGroupProps> },
+    client?: BaseProtocol
+  ): Promise<ArenaUserGroup>
+  deleteItem(params: { uuid: ArenaUuid }, client?: BaseProtocol): Promise<ArenaUserGroup | null>
+  addMember(params: { groupUuid: ArenaUuid; userUuid: ArenaUuid }, client?: BaseProtocol): Promise<null>
+  removeMember(params: { groupUuid: ArenaUuid; userUuid: ArenaUuid }, client?: BaseProtocol): Promise<null>
+  getMembers(params: { groupUuid: ArenaUuid }, client?: BaseProtocol): Promise<UserGroupMember[]>
 }
 
 export const UserGroupServiceServer: UserGroupService = {

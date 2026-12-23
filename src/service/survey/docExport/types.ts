@@ -5,6 +5,7 @@ import type {
   ArenaRecordNode,
   ArenaSurvey,
   ArenaAnyNodeDef,
+  ArenaUuid,
 } from '@openforis/arena-core'
 
 export type PrintOrientation = 'portrait' | 'landscape'
@@ -16,9 +17,9 @@ export interface SurveyDocOptions {
   lang?: LanguageCode
   i18n: ArenaI18n
   record?: ArenaRecord
-  fileProvider?: (fileUuid: string) => Promise<Buffer>
-  headerImageFileUuid?: string
-  footerImageFileUuid?: string
+  fileProvider?: (fileUuid: ArenaUuid) => Promise<Buffer>
+  headerImageFileUuid?: ArenaUuid
+  footerImageFileUuid?: ArenaUuid
   /** When true (default), the header image appears only on the first page. */
   headerOnFirstPageOnly?: boolean
   /** When false, page numbers are suppressed; defaults to true. */
@@ -26,9 +27,9 @@ export interface SurveyDocOptions {
   /** Export scope; defaults to full survey. */
   exportScope?: SurveyDocExportScope
   /** Entity definition UUID for current-page export. */
-  entityDefUuid?: string
+  entityDefUuid?: ArenaUuid
   /** Entity node UUID for current-page export. */
-  entityNodeUuid?: string
+  entityNodeUuid?: ArenaUuid
   /** Document default print orientation; defaults to portrait. */
   orientation?: PrintOrientation
   /**
@@ -49,7 +50,7 @@ export interface RenderContext {
   cycle: string
   i18n: ArenaI18n
   record?: ArenaRecord
-  fileProvider?: (fileUuid: string) => Promise<Buffer>
+  fileProvider?: (fileUuid: ArenaUuid) => Promise<Buffer>
   /** Values computed only once in an export (e.g. sorted child definitions, category items). */
   cache?: Map<string, unknown>
 }

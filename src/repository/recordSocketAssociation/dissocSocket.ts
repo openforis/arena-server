@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, SqlDeleteBuilder, TableRecordSocketAssociation } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Removes a single record/socket association.
@@ -7,7 +8,7 @@ import { BaseProtocol, DB, SqlDeleteBuilder, TableRecordSocketAssociation } from
  * @param client - Database client
  */
 export const dissocSocket = async (
-  params: { recordUuid: string; socketId: string },
+  params: { recordUuid: ArenaUuid; socketId: string },
   client: BaseProtocol = DB
 ): Promise<void> => {
   const { recordUuid, socketId } = params
