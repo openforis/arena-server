@@ -13,6 +13,7 @@ import {
   ArenaUserService,
   UserStatus,
   UUIDs,
+  ArenaUuid,
 } from '@openforis/arena-core'
 
 import { Logger } from '../../log'
@@ -113,7 +114,7 @@ export const createSessionTokens = async ({
 }: {
   req: Request
   res: Response
-  userUuid: string
+  userUuid: ArenaUuid
   // external auth provider id; null: email and password
   authProvider?: string | null
 }): Promise<string> => {
@@ -165,7 +166,7 @@ const handle2FARequired = async ({
 }: {
   req: Request
   res: Response
-  userUuid: string
+  userUuid: ArenaUuid
   enabledDevices: User2FADevice[]
 }): Promise<boolean> => {
   // 2FA is enabled - require verification

@@ -1,6 +1,10 @@
 import { BaseProtocol, DB, SqlSelectBuilder, TableUserResetPassword } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
-export const hasValidResetPassword = (options: { userUuid: string }, client: BaseProtocol = DB): Promise<boolean> => {
+export const hasValidResetPassword = (
+  options: { userUuid: ArenaUuid },
+  client: BaseProtocol = DB
+): Promise<boolean> => {
   if (!('userUuid' in options)) throw new Error(`missingParams, ${JSON.stringify(options)}`)
   const { userUuid } = options
   const table = new TableUserResetPassword()

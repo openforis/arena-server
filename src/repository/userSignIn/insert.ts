@@ -1,9 +1,9 @@
-import { ArenaAppInfo } from '@openforis/arena-core'
+import { ArenaAppInfo, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, TableUserSignIn } from '../../db'
 
 export type UserSignInInsertParams = {
-  userUuid: string
+  userUuid: ArenaUuid
   authProvider?: string | null
   appInfo?: ArenaAppInfo | null
   ipAddress?: string | null

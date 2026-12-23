@@ -6,6 +6,7 @@ import {
   ServiceType,
   ArenaUserAuthTokenPayload,
   ArenaUserAuthTokenService,
+  ArenaUuid,
 } from '@openforis/arena-core'
 
 import { ClusterBus, ClusterEvent, runWithClusterLock } from '../clusterBus'
@@ -36,7 +37,7 @@ const TTL_SWEEP_LOCK_NAME = 'connected-socket-ttl-sweep'
 export class WebSocketServer {
   private static readonly logger: Logger = new Logger(`WebSocketServer`)
   private static readonly socketsById = new Map<string, Socket>()
-  private static readonly socketIdsByUserUuid = new Map<string, Set<string>>()
+  private static readonly socketIdsByUserUuid = new Map<ArenaUuid, Set<string>>()
   private static heartbeatInterval: NodeJS.Timeout | null = null
   private static ttlSweepInterval: NodeJS.Timeout | null = null
   private static socketServer: SocketServer | null = null
@@ -160,7 +161,7 @@ export class WebSocketServer {
     return false
   }
 
-  static notifyUser(userUuid: string, eventType: string, message: any): void {
+  static notifyUser(userUuid: ArenaUuid, eventType: string, message: any): void {
     // Always broadcast rather than special-casing "no local sockets for this user": a user can
     // have sockets open on more than one dyno at once (multiple tabs/devices). Postgres delivers
     // NOTIFY to every session listening on the channel, including this dyno's own - so local
@@ -191,7 +192,7 @@ export class WebSocketServer {
     }
   }
 
-  private static addSocket(userUuid: string, socket: Socket): void {
+  private static addSocket(userUuid: ArenaUuid, socket: Socket): void {
     WebSocketServer.socketsById.set(socket.id, socket)
 
     if (!WebSocketServer.socketIdsByUserUuid.has(userUuid)) {
@@ -206,7 +207,7 @@ export class WebSocketServer {
     )
   }
 
-  private static deleteSocket(userUuid: string, socketId: string): void {
+  private static deleteSocket(userUuid: ArenaUuid, socketId: string): void {
     WebSocketServer.socketsById.delete(socketId)
 
     const userSocketIds = WebSocketServer.socketIdsByUserUuid.get(userUuid)

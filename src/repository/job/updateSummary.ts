@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, SqlUpdateBuilder, TableJob } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Stores the last serialized summary of a job (inner jobs, errors, result) in props.summary,
@@ -8,7 +9,7 @@ import { BaseProtocol, DB, SqlUpdateBuilder, TableJob } from '../../db'
  * @param client - Database client
  */
 export const updateSummary = async (
-  params: { uuid: string; summary: Record<string, unknown> },
+  params: { uuid: ArenaUuid; summary: Record<string, unknown> },
   client: BaseProtocol = DB
 ): Promise<void> => {
   const { uuid, summary } = params

@@ -1,11 +1,12 @@
 import { BaseProtocol, DB, TableUserSignIn } from '../../db'
 import { UserSignIn } from '../../model'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Fetches the latest sign-ins of a user, the most recent first.
  */
 export const fetchByUserUuid = (
-  params: { userUuid: string; limit: number },
+  params: { userUuid: ArenaUuid; limit: number },
   client: BaseProtocol = DB
 ): Promise<UserSignIn[]> => {
   const { userUuid, limit } = params

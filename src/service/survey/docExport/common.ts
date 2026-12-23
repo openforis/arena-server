@@ -19,6 +19,7 @@ import {
   Surveys,
   Taxa,
   ArenaAnyNodeDef,
+  ArenaUuid,
 } from '@openforis/arena-core'
 
 import type { RenderContext } from './types'
@@ -157,7 +158,7 @@ const getParentCodeItemUuid = (
   codeDef: ArenaNodeDefCode,
   context: RenderContext,
   node?: ArenaRecordNode
-): string | undefined => {
+): ArenaUuid | undefined => {
   const { record } = context
   if (!record || !node || !NodeDefs.getParentCodeDefUuid(codeDef)) return undefined
   const parentEntity = Records.getParent(node)(record)

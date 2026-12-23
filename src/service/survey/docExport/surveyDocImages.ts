@@ -1,5 +1,6 @@
 import { type DocImageType, readImageInfo, scaleImageToFit } from './imageUtils'
 import type { SurveyDocOptions } from './types'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 export const DOC_CONTENT_MAX_WIDTH = 650
 export const DOC_HEADER_FOOTER_MAX_HEIGHT = 120
@@ -29,7 +30,7 @@ export interface SurveyDocImageData {
 type SurveyDocImageLimits = { maxWidth?: number; maxHeight?: number; allowedTypes?: DocImageType[] }
 
 const fetchImageBuffer = async (
-  fileUuid: string | undefined,
+  fileUuid: ArenaUuid | undefined,
   fileProvider: SurveyDocOptions['fileProvider']
 ): Promise<Buffer | undefined> => {
   if (!fileUuid || !fileProvider) return undefined

@@ -1,5 +1,6 @@
+import type { ArenaUuid } from '@openforis/arena-core'
 export type UserTempAuthToken = {
-  userUuid: string
+  userUuid: ArenaUuid
   dateCreated: Date
   dateExpiresAt: Date
 }

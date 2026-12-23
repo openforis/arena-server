@@ -1,4 +1,4 @@
-import { JobStatus } from '@openforis/arena-core'
+import { JobStatus, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, SqlSelectBuilder, TableJob } from '../../db'
 import { JobRow, transformCallbackSafe } from './utils'
@@ -12,7 +12,7 @@ const activeStatuses = [JobStatus.pending, JobStatus.running]
  * @param userUuid - Owning user UUID
  * @param client - Database client
  */
-export const getActiveByUserUuid = async (userUuid: string, client: BaseProtocol = DB): Promise<JobRow | null> => {
+export const getActiveByUserUuid = async (userUuid: ArenaUuid, client: BaseProtocol = DB): Promise<JobRow | null> => {
   const table = new TableJob()
 
   const sql = new SqlSelectBuilder()

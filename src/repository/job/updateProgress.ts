@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, SqlUpdateBuilder, TableJob } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Updates a job's processed/total counters, so polling from any dyno reflects current progress.
@@ -7,7 +8,7 @@ import { BaseProtocol, DB, SqlUpdateBuilder, TableJob } from '../../db'
  * @param client - Database client
  */
 export const updateProgress = async (
-  params: { uuid: string; processed: number; total: number },
+  params: { uuid: ArenaUuid; processed: number; total: number },
   client: BaseProtocol = DB
 ): Promise<void> => {
   const { uuid, processed, total } = params

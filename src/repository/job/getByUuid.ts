@@ -1,5 +1,6 @@
 import { BaseProtocol, DB, SqlSelectBuilder, TableJob } from '../../db'
 import { JobRow, transformCallbackSafe } from './utils'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Retrieves a job by UUID. Used by GET /jobs/:jobUuid so polling works regardless of which dyno serves it.
@@ -7,7 +8,7 @@ import { JobRow, transformCallbackSafe } from './utils'
  * @param uuid - Job UUID
  * @param client - Database client
  */
-export const getByUuid = async (uuid: string, client: BaseProtocol = DB): Promise<JobRow | null> => {
+export const getByUuid = async (uuid: ArenaUuid, client: BaseProtocol = DB): Promise<JobRow | null> => {
   const table = new TableJob()
 
   const sql = new SqlSelectBuilder()

@@ -1,4 +1,4 @@
-import { ArenaAppInfo } from '@openforis/arena-core'
+import { ArenaAppInfo, ArenaUuid } from '@openforis/arena-core'
 
 /** Sign-in to a user account. */
 export type UserSignIn = {
@@ -15,7 +15,7 @@ export type UserSignIn = {
 
 /** Open session of a user (valid refresh token). */
 export type UserSession = {
-  uuid: string
+  uuid: ArenaUuid
   // time of the sign-in or of the last session refresh
   lastActivityAt: Date
   expiresAt: Date

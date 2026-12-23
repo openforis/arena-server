@@ -1,4 +1,4 @@
-import { ArenaRecord } from '@openforis/arena-core'
+import { ArenaRecord, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, SqlSelectBuilder, TableRecord, TableSurvey } from '../../db'
 import { dbTransformCallback } from './transformCallback'
@@ -34,7 +34,7 @@ const buildRecordFetchSql = (surveyId: number, whereConditionBuilder: (tableReco
 
 export const get = (
   options: {
-    recordUuid: string
+    recordUuid: ArenaUuid
     surveyId: number
   },
   client: BaseProtocol = DB
@@ -47,7 +47,7 @@ export const get = (
 }
 
 export const getManyByUuids = (
-  { surveyId, uuids }: { surveyId: number; uuids: string[] },
+  { surveyId, uuids }: { surveyId: number; uuids: ArenaUuid[] },
   client: BaseProtocol = DB
 ): Promise<ArenaRecord[]> => {
   if (uuids === null || uuids === undefined || !surveyId) {

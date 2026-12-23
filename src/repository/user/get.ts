@@ -1,9 +1,9 @@
 import bcrypt from 'bcryptjs'
-import { ArenaUser, UserStatus } from '@openforis/arena-core'
+import { ArenaUser, UserStatus, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, SqlSelectBuilder, TableUser } from '../../db'
 
-type getOptionsType = { userUuid: string } | { email: string } | { email: string; password: string }
+type getOptionsType = { userUuid: ArenaUuid } | { email: string } | { email: string; password: string }
 
 /**
  * Returns a user by UUID or email, or email and password.

@@ -11,6 +11,7 @@ import {
   ArenaUserAuthTokenService,
   Users,
   ArenaUserService,
+  ArenaUuid,
 } from '@openforis/arena-core'
 import { Requests, UnauthorizedError } from '../../utils'
 import { jwtDownloadTokenParamName } from '../auth/authApiCommon'
@@ -83,7 +84,7 @@ const requireRecordsPermission =
   (permissionFn: PermissionFn) => async (req: Request, _res: Response, next: NextFunction) => {
     try {
       const { surveyId } = Requests.getParams(req)
-      const recordUuids: string[] = Requests.getArrayParam<string>('recordUuids')(req)
+      const recordUuids: ArenaUuid[] = Requests.getArrayParam<ArenaUuid>('recordUuids')(req)
       const user = Requests.getUser(req)
       const service = ServiceRegistry.getInstance().getService(ServiceType.record) as ArenaRecordService
       const records = await service.getManyByUuids({ surveyId, uuids: recordUuids })

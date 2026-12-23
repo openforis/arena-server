@@ -4,6 +4,7 @@ import { BaseProtocol, DB } from '../../db'
 import { UserTempAuthTokenForClient, UserTempAuthTokenStored } from '../../model'
 import { UserTempAuthTokenRepository } from '../../repository/userTempAuthToken'
 import { hashToken, toUserTempAuthTokenForClient } from './utils'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Creates a new temporary authentication token for a user.
@@ -16,7 +17,7 @@ import { hashToken, toUserTempAuthTokenForClient } from './utils'
  * @return The created temporary auth token with the plain token
  */
 export const create = async (
-  options: { userUuid: string; expirationMinutes?: number },
+  options: { userUuid: ArenaUuid; expirationMinutes?: number },
   client: BaseProtocol = DB
 ): Promise<UserTempAuthTokenForClient> => {
   const { userUuid, expirationMinutes = 1 } = options

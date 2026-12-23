@@ -4,6 +4,7 @@ import type {
   ArenaNodeDefEntity,
   ArenaNodeDefEntityChildPosition,
   ArenaAnyNodeDef,
+  ArenaUuid,
 } from '@openforis/arena-core'
 import { NodeDefs, Records, Surveys } from '@openforis/arena-core'
 
@@ -30,7 +31,7 @@ const FILE_FETCH_CONCURRENCY = 4
 const limitFileProvider = (fileProvider: RenderContext['fileProvider']): RenderContext['fileProvider'] | undefined => {
   if (!fileProvider) return undefined
   const limit = createConcurrencyLimiter(FILE_FETCH_CONCURRENCY)
-  return (fileUuid: string) => limit(() => fileProvider(fileUuid))
+  return (fileUuid: ArenaUuid) => limit(() => fileProvider(fileUuid))
 }
 
 // ─── Section Builder ───────────────────────────────────────────────────────────
@@ -129,7 +130,7 @@ type GridCell = { item: ArenaNodeDefEntityChildPosition; nodeDef: ArenaAnyNodeDe
 
 const buildGrid = (
   layoutChildren: ArenaNodeDefEntityChildPosition[],
-  childDefByUuid: Record<string, ArenaAnyNodeDef>,
+  childDefByUuid: Record<ArenaUuid, ArenaAnyNodeDef>,
   maxX: number,
   maxY: number
 ): Array<Array<GridCell | null>> => {

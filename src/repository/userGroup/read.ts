@@ -1,8 +1,8 @@
-import { ArenaUserGroup } from '@openforis/arena-core'
+import { ArenaUserGroup, ArenaUuid } from '@openforis/arena-core'
 import { BaseProtocol, DB, DBs, SqlSelectBuilder, TableUserGroup } from '../../db'
 import { SqlSelectCountBuilder } from '../../db/sql'
 
-export const count = (params: { surveyUuid: string }, client: BaseProtocol = DB): Promise<number> => {
+export const count = (params: { surveyUuid: ArenaUuid }, client: BaseProtocol = DB): Promise<number> => {
   const { surveyUuid } = params
   const table = new TableUserGroup()
   const whereValues = { [table.surveyUuid.columnName]: surveyUuid }
@@ -10,7 +10,7 @@ export const count = (params: { surveyUuid: string }, client: BaseProtocol = DB)
   return client.one(sql, whereValues, DBs.transformCallbackCount)
 }
 
-export const getAll = (params: { surveyUuid: string }, client: BaseProtocol = DB): Promise<ArenaUserGroup[]> => {
+export const getAll = (params: { surveyUuid: ArenaUuid }, client: BaseProtocol = DB): Promise<ArenaUserGroup[]> => {
   const { surveyUuid } = params
   if (!surveyUuid) throw new Error(`missingParams, ${JSON.stringify(params)}`)
 
@@ -24,7 +24,7 @@ export const getAll = (params: { surveyUuid: string }, client: BaseProtocol = DB
   return client.map<ArenaUserGroup>(sql, [surveyUuid], (row) => DBs.transformCallback({ row }))
 }
 
-export const getByUuid = (params: { uuid: string }, client: BaseProtocol = DB): Promise<ArenaUserGroup | null> => {
+export const getByUuid = (params: { uuid: ArenaUuid }, client: BaseProtocol = DB): Promise<ArenaUserGroup | null> => {
   const { uuid } = params
   const table = new TableUserGroup()
   const sql = new SqlSelectBuilder()

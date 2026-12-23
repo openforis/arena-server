@@ -6,6 +6,7 @@ import {
   ArenaSurveyService,
   ArenaUserGroup,
   ArenaUserGroupProps,
+  ArenaUuid,
 } from '@openforis/arena-core'
 
 import { ServerError, ServerErrorCode } from '../../utils'
@@ -15,7 +16,7 @@ import { getRequestSurvey } from '../middleware/auth'
 export const getUserGroupService = (): UserGroupService =>
   ServiceRegistry.getInstance().getService(ServerServiceType.userGroup) as UserGroupService
 
-export const getSurveyUuid = async (res: Response, surveyId: number): Promise<string> => {
+export const getSurveyUuid = async (res: Response, surveyId: number): Promise<ArenaUuid> => {
   const requestSurvey = getRequestSurvey(res, surveyId)
   if (requestSurvey) return requestSurvey.uuid
   const surveyService = ServiceRegistry.getInstance().getService(ServiceType.survey) as ArenaSurveyService
@@ -31,8 +32,8 @@ export const getSurveyUuid = async (res: Response, surveyId: number): Promise<st
 export const getUserGroupBelongingToSurvey = async (params: {
   res: Response
   surveyId: number
-  groupUuid: string
-}): Promise<{ surveyUuid: string; userGroup: ArenaUserGroup }> => {
+  groupUuid: ArenaUuid
+}): Promise<{ surveyUuid: ArenaUuid; userGroup: ArenaUserGroup }> => {
   const { res, surveyId, groupUuid } = params
 
   const [surveyUuid, userGroup] = await Promise.all([
@@ -50,8 +51,8 @@ export const getUserGroupBelongingToSurvey = async (params: {
  * Keeps in the readable groups of a group only other groups of the same survey (without duplicates).
  */
 export const sanitizeReadableGroupUuids = async (params: {
-  surveyUuid: string
-  groupUuid?: string
+  surveyUuid: ArenaUuid
+  groupUuid?: ArenaUuid
   props?: ArenaUserGroupProps
 }): Promise<ArenaUserGroupProps | undefined> => {
   const { surveyUuid, groupUuid, props } = params
