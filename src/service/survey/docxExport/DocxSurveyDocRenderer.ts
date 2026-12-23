@@ -13,9 +13,10 @@ import {
 } from 'docx'
 
 import type { GridRow, SurveyDocRenderer } from '../docExport/SurveyDocRenderer'
-import type { AttributeRendererArgs, RenderLimits } from '../docExport/types'
-import { renderAttributeByType } from './renderers/attribute'
-import type { DocChild } from './renderers/attribute'
+import { MAX_IMAGE_HEIGHT, MAX_IMAGE_WIDTH } from '../docExport/imageUtils'
+import type { AttributeRendererArgs, PrintOrientation, RenderLimits } from '../docExport/types'
+import { type DocChild, renderDocxAttribute } from './docxAttributeRenderer'
+import { DOCX_SIDE_MARGIN_TWIPS, docxPageWidthTwips } from './docxPageLayout'
 
 // ─── Table layout constants ───────────────────────────────────────────────────
 
@@ -31,17 +32,13 @@ const TABLE_BORDERS_NONE: ITableBordersOptions = {
   insideVertical: BORDER_NONE,
 }
 
-const DOC_PAGE_WIDTH_TWIPS = 12240
-const DOC_HORIZONTAL_MARGINS_TWIPS = 1080 + 1080
 const TWIPS_PER_INCH = 1440
 const PX_PER_INCH = 96
-const DOC_CONTENT_WIDTH_PX = Math.floor(
-  ((DOC_PAGE_WIDTH_TWIPS - DOC_HORIZONTAL_MARGINS_TWIPS) / TWIPS_PER_INCH) * PX_PER_INCH
-)
 const MIN_CELL_IMAGE_WIDTH = 80
 const CELL_IMAGE_PADDING_PX = 12
-const MAX_IMAGE_WIDTH = 500
-const MAX_IMAGE_HEIGHT = 500
+
+const contentWidthPx = (orientation: PrintOrientation): number =>
+  Math.floor(((docxPageWidthTwips(orientation) - 2 * DOCX_SIDE_MARGIN_TWIPS) / TWIPS_PER_INCH) * PX_PER_INCH)
 
 // ─── Heading helpers ──────────────────────────────────────────────────────────
 
@@ -115,7 +112,7 @@ export class DocxSurveyDocRenderer implements SurveyDocRenderer<DocChild> {
   }
 
   async renderAttribute(args: AttributeRendererArgs): Promise<DocChild[]> {
-    return renderAttributeByType(args)
+    return renderDocxAttribute(args)
   }
 
   renderGridTable(rows: Array<GridRow<DocChild>>, _columnCount: number): DocChild[] {
@@ -166,10 +163,10 @@ export class DocxSurveyDocRenderer implements SurveyDocRenderer<DocChild> {
     return [new Table({ width: TABLE_MAX_AVAILABLE_WIDTH, rows: [headerRow, ...dataRows] })]
   }
 
-  getGridCellLimits(columnCount: number, columnSpan: number): RenderLimits {
+  getGridCellLimits(columnCount: number, columnSpan: number, orientation: PrintOrientation): RenderLimits {
     const columns = Math.max(columnCount, 1)
     const span = Math.max(columnSpan, 1)
-    const estimatedCellWidth = Math.floor((DOC_CONTENT_WIDTH_PX / columns) * span) - CELL_IMAGE_PADDING_PX
+    const estimatedCellWidth = Math.floor((contentWidthPx(orientation) / columns) * span) - CELL_IMAGE_PADDING_PX
     return {
       maxImageWidth: Math.max(MIN_CELL_IMAGE_WIDTH, Math.min(MAX_IMAGE_WIDTH, estimatedCellWidth)),
       maxImageHeight: MAX_IMAGE_HEIGHT,

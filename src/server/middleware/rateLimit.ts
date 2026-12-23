@@ -1,7 +1,7 @@
 import { Express } from 'express'
 import rateLimit from 'express-rate-limit'
 
-import { ExpressInitializer } from '../expressInitializer'
+import type { ExpressInitializer } from '../expressInitializer'
 import { ProcessEnv } from '../../processEnv'
 import { ApiEndpoint } from '../../api/endpoint'
 import { Logger } from '../../log'
@@ -29,16 +29,16 @@ export const RateLimitMiddleware: ExpressInitializer = {
       `Rate limiting initialized with windowMs=${ProcessEnv.rateLimitWindowMs} and max=${ProcessEnv.rateLimitRequestsPerWindow}`
     )
 
-    const limiter = rateLimit({
-      windowMs: ProcessEnv.rateLimitWindowMs,
-      max: ProcessEnv.rateLimitRequestsPerWindow,
-      message: {
-        status: 429,
-        message: 'Too many requests, please try again later.',
-      },
-    })
-
+    // one limiter (one counter) per path: e.g. token refreshes must not use up the login budget
     for (const rateLimitedPath of rateLimitedPaths) {
+      const limiter = rateLimit({
+        windowMs: ProcessEnv.rateLimitWindowMs,
+        max: ProcessEnv.rateLimitRequestsPerWindow,
+        message: {
+          status: 429,
+          message: 'Too many requests, please try again later.',
+        },
+      })
       express.use(rateLimitedPath, limiter)
     }
   },

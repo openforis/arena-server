@@ -9,12 +9,12 @@ import {
 } from '@openforis/arena-core'
 
 import { ClusterBus, ClusterEvent, runWithClusterLock } from '../clusterBus'
-import { ConnectedSocketRepository } from '../repository'
+import { ConnectedSocketService } from '../service'
 import { isAccessTokenPayload } from '../service/userAuthToken'
 import { recordUserAppUsage, sanitizeAppInfo, UserAppUsageType } from '../service/userAccess'
 import { Logger } from '../log'
 import { ProcessEnv } from '../processEnv'
-import { ArenaApp } from '../server'
+import type { ArenaApp } from '../server/arenaApp'
 import { getClientIpAddress } from '../utils'
 import { WebSocketEvent } from './event'
 
@@ -39,6 +39,8 @@ export class WebSocketServer {
   private static readonly socketIdsByUserUuid = new Map<string, Set<string>>()
   private static heartbeatInterval: NodeJS.Timeout | null = null
   private static ttlSweepInterval: NodeJS.Timeout | null = null
+  private static socketServer: SocketServer | null = null
+  private static shuttingDown = false
 
   private static readonly verifyAuthToken = ({ socket }: { socket: Socket }): string | null => {
     const { token } = socket.handshake.auth ?? {}
@@ -62,6 +64,8 @@ export class WebSocketServer {
 
   static async init(_app: ArenaApp, server: Server): Promise<void> {
     const socketServer = new SocketServer(server)
+    WebSocketServer.socketServer = socketServer
+    WebSocketServer.shuttingDown = false
 
     ClusterBus.onEvent(WebSocketServer.onClusterEvent)
     // Must be awaited: notifyUser/notifySocket rely on this dyno receiving its own NOTIFY
@@ -83,7 +87,7 @@ export class WebSocketServer {
       // Attach userUuid to socket data for later use
       socket.data.userUuid = userUuid
 
-      this.addSocket(userUuid, socket)
+      WebSocketServer.addSocket(userUuid, socket)
 
       void recordUserAppUsage({
         userUuid,
@@ -111,14 +115,24 @@ export class WebSocketServer {
    * Call on graceful shutdown (SIGTERM) - a crashed/killed dyno instead relies on the TTL sweep.
    */
   static async shutdown(): Promise<void> {
+    if (WebSocketServer.shuttingDown) return
+    WebSocketServer.shuttingDown = true
+
     if (WebSocketServer.heartbeatInterval) clearInterval(WebSocketServer.heartbeatInterval)
     if (WebSocketServer.ttlSweepInterval) clearInterval(WebSocketServer.ttlSweepInterval)
     WebSocketServer.heartbeatInterval = null
     WebSocketServer.ttlSweepInterval = null
 
     const socketIds = Array.from(WebSocketServer.socketsById.keys())
+
+    // their open connections would keep the HTTP server from closing; not socketServer.close(): it waits for the HTTP
+    // server close event, already emitted when called by terminus
+    WebSocketServer.socketServer?.disconnectSockets(true)
+    WebSocketServer.socketServer?.engine.close()
+    WebSocketServer.socketServer = null
+
     try {
-      await ConnectedSocketRepository.removeMany(socketIds)
+      await ConnectedSocketService.unregisterMany(socketIds)
     } catch (error) {
       WebSocketServer.logger.error(`error removing connected_socket rows on shutdown: ${error}`)
     }
@@ -162,7 +176,7 @@ export class WebSocketServer {
 
   static async isSocketConnected(socketId: string): Promise<boolean> {
     if (WebSocketServer.socketsById.has(socketId)) return true
-    return ConnectedSocketRepository.exists(socketId)
+    return ConnectedSocketService.isConnected(socketId)
   }
 
   private static readonly onClusterEvent = (event: ClusterEvent): void => {
@@ -180,14 +194,14 @@ export class WebSocketServer {
   private static addSocket(userUuid: string, socket: Socket): void {
     WebSocketServer.socketsById.set(socket.id, socket)
 
-    if (!this.socketIdsByUserUuid.has(userUuid)) {
+    if (!WebSocketServer.socketIdsByUserUuid.has(userUuid)) {
       WebSocketServer.socketIdsByUserUuid.set(userUuid, new Set())
     }
     const socketIds = WebSocketServer.socketIdsByUserUuid.get(userUuid)
     socketIds?.add(socket.id)
 
     const appInfo = sanitizeAppInfo(socket.handshake.auth?.appInfo)
-    ConnectedSocketRepository.upsert({ socketId: socket.id, userUuid, appInfo }).catch((error) =>
+    ConnectedSocketService.register({ socketId: socket.id, userUuid, appInfo }).catch((error) =>
       WebSocketServer.logger.error(`error persisting connected socket ${socket.id}: ${error}`)
     )
   }
@@ -204,7 +218,10 @@ export class WebSocketServer {
       }
     }
 
-    ConnectedSocketRepository.remove(socketId).catch((error) =>
+    // on shutdown the rows of all the sockets are removed at once
+    if (WebSocketServer.shuttingDown) return
+
+    ConnectedSocketService.unregister(socketId).catch((error) =>
       WebSocketServer.logger.error(`error removing connected socket ${socketId}: ${error}`)
     )
   }
@@ -213,7 +230,7 @@ export class WebSocketServer {
     WebSocketServer.heartbeatInterval = setInterval(() => {
       const socketIds = Array.from(WebSocketServer.socketsById.keys())
       if (socketIds.length === 0) return
-      ConnectedSocketRepository.touchMany(socketIds).catch((error) =>
+      ConnectedSocketService.touchMany(socketIds).catch((error) =>
         WebSocketServer.logger.error(`error sending heartbeat: ${error}`)
       )
     }, HEARTBEAT_INTERVAL_MS)
@@ -223,7 +240,7 @@ export class WebSocketServer {
       runWithClusterLock({
         lockName: TTL_SWEEP_LOCK_NAME,
         fn: async () => {
-          const deletedCount = await ConnectedSocketRepository.deleteStale(CONNECTED_SOCKET_STALE_AFTER_MS)
+          const deletedCount = await ConnectedSocketService.deleteStale(CONNECTED_SOCKET_STALE_AFTER_MS)
           if (deletedCount > 0) {
             WebSocketServer.logger.debug(`pruned ${deletedCount} stale connected_socket row(s)`)
           }

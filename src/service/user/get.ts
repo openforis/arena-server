@@ -2,22 +2,16 @@ import { ArenaUser, ArenaUserService, UserStatus } from '@openforis/arena-core'
 import { AuthGroupRepository, UserRepository, UserResetPasswordRepository } from '../../repository'
 
 const _initializeUser = async (user: ArenaUser): Promise<ArenaUser> => {
-  // Assoc auth groups
-  let userUpdated = {
+  const { uuid: userUuid, status } = user
+  const [authGroups, hasValidResetPassword] = await Promise.all([
+    AuthGroupRepository.getMany({ userUuid }),
+    status === UserStatus.INVITED ? UserResetPasswordRepository.hasValidResetPassword({ userUuid }) : undefined,
+  ])
+  return {
     ...user,
-    authGroups: await AuthGroupRepository.getMany({ userUuid: user.uuid }),
+    authGroups,
+    ...(status === UserStatus.INVITED ? { invitation: { expired: !hasValidResetPassword } } : {}),
   }
-  if (user.status === UserStatus.INVITED) {
-    const expired = !(await UserResetPasswordRepository.hasValidResetPassword({ userUuid: user.uuid }))
-    userUpdated = {
-      ...userUpdated,
-      invitation: {
-        expired,
-      },
-    }
-  }
-
-  return userUpdated
 }
 
 export const get: ArenaUserService['get'] = async (options) => {

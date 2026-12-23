@@ -1,5 +1,5 @@
 import { Response } from 'express'
-import { ServerErrorCode, UnauthorizedError } from '../server/error'
+import { ServerErrorCode } from './serverError'
 
 enum Status {
   ok = 'ok',
@@ -12,9 +12,7 @@ const getError = ({ key, params }: { key: string; params?: any }) => ({ status: 
 const isAppError = (error: any): boolean => typeof error?.key === 'string'
 
 const sendError = (res: Response, error: any): void => {
-  if (error instanceof UnauthorizedError) {
-    res.status(ServerErrorCode.FORBIDDEN).json(getError(error))
-  } else if (isAppError(error)) {
+  if (isAppError(error)) {
     res.status(error.statusCode ?? ServerErrorCode.INTERNAL_SERVER_ERROR).json(getError(error))
   } else {
     res.status(error?.statusCode ?? ServerErrorCode.INTERNAL_SERVER_ERROR).json(

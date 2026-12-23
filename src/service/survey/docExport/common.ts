@@ -4,6 +4,7 @@ import {
   CategoryItems,
   LanguageCode,
   ArenaNodeDefBoolean,
+  ArenaNodeDefCode,
   ArenaNodeDefCoordinate,
   ArenaNodeDefEntity,
   NodeDefEntityRenderType,
@@ -12,8 +13,10 @@ import {
   RecordNodes,
   RecordNodeValueFormatter,
   RecordNodeValues,
+  Records,
   Objects,
   Strings,
+  Surveys,
   Taxa,
   ArenaAnyNodeDef,
 } from '@openforis/arena-core'
@@ -22,6 +25,34 @@ import type { RenderContext } from './types'
 
 export const EMPTY_FIELD = '________________________________'
 export const EMPTY_SHORT = '___________'
+
+/**
+ * Returns the value cached in the render context with the given key, computing it if not cached yet.
+ */
+export const memoize = <V>(context: RenderContext, key: string, compute: () => V): V => {
+  const { cache } = context
+  if (!cache) return compute()
+  if (cache.has(key)) return cache.get(key) as V
+  const value = compute()
+  cache.set(key, value)
+  return value
+}
+
+/**
+ * Returns the child definitions of an entity, sorted by layout (cached: not to be modified).
+ */
+export const getChildDefsSorted = (context: RenderContext, entityDef: ArenaAnyNodeDef): ArenaAnyNodeDef[] => {
+  const { survey, cycle } = context
+  return memoize(context, `childDefsSorted:${entityDef.uuid}`, () =>
+    Surveys.getNodeDefChildrenSorted({
+      survey,
+      nodeDef: entityDef,
+      cycle,
+      includeAnalysis: false,
+      includeLayoutElements: true,
+    })
+  )
+}
 
 export const label = (nodeDef: ArenaAnyNodeDef, lang: LanguageCode): string => NodeDefs.getLabelOrName(nodeDef, lang)
 
@@ -118,3 +149,41 @@ export const isNodeFilled = (node?: ArenaRecordNode): node is ArenaRecordNode =>
 
 export const getIsTableLayout = (entityDef: ArenaNodeDefEntity, cycle: string): boolean =>
   NodeDefs.getLayoutRenderType(cycle)(entityDef) === NodeDefEntityRenderType.table
+
+export const isCodeCheckboxLayout = (codeDef: ArenaNodeDefCode, cycle: string): boolean =>
+  NodeDefs.getLayoutRenderType(cycle)(codeDef) === 'checkbox'
+
+const getParentCodeItemUuid = (
+  codeDef: ArenaNodeDefCode,
+  context: RenderContext,
+  node?: ArenaRecordNode
+): string | undefined => {
+  const { record } = context
+  if (!record || !node || !NodeDefs.getParentCodeDefUuid(codeDef)) return undefined
+  const parentEntity = Records.getParent(node)(record)
+  const parentCodeNode = parentEntity ? Records.getParentCodeAttribute(parentEntity, codeDef)(record) : undefined
+  return parentCodeNode ? RecordNodeValues.getItemUuid(parentCodeNode) : undefined
+}
+
+/**
+ * Returns the items of a code attribute: with a record, only the children of the item selected in its parent code
+ * attribute; otherwise all the items of its category level.
+ */
+export const getCodeAttributeItems = (
+  codeDef: ArenaNodeDefCode,
+  context: RenderContext,
+  node?: ArenaRecordNode
+): ArenaCategoryItem[] => {
+  const { survey } = context
+  if (!survey.refData) return []
+  const categoryUuid = NodeDefs.getCategoryUuid(codeDef)
+  const parentItemUuid = getParentCodeItemUuid(codeDef, context, node)
+  if (categoryUuid && parentItemUuid) {
+    return memoize(context, `categoryItems:${categoryUuid}:${parentItemUuid}`, () =>
+      Surveys.getCategoryItems({ survey, categoryUuid, parentItemUuid })
+    )
+  }
+  return memoize(context, `codeDefItems:${codeDef.uuid}`, () =>
+    Surveys.getCategoryItemsByNodeDef({ survey, nodeDef: codeDef })
+  )
+}

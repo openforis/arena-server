@@ -1,4 +1,4 @@
-import { BaseProtocol, DB, SqlDeleteBuilder, TableConnectedSocket } from '../../db'
+import { BaseProtocol, DB, SqlDeleteBuilder, SQLs, TableConnectedSocket } from '../../db'
 
 /**
  * Deletes connected_socket rows whose heartbeat is older than the given TTL.
@@ -10,10 +10,7 @@ import { BaseProtocol, DB, SqlDeleteBuilder, TableConnectedSocket } from '../../
 export const deleteStale = async (staleAfterMs: number, client: BaseProtocol = DB): Promise<number> => {
   const table = new TableConnectedSocket()
 
-  const sql = new SqlDeleteBuilder()
-    .deleteFrom(table)
-    .whereRaw(`${table.lastSeenAt} < (now() AT TIME ZONE 'UTC') - ($1 || ' milliseconds')::interval`)
-    .build()
+  const sql = new SqlDeleteBuilder().deleteFrom(table).whereRaw(SQLs.olderThanMs(table.lastSeenAt, '$1')).build()
 
   const result = await client.result(sql, [staleAfterMs])
   return result.rowCount

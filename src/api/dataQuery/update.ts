@@ -1,19 +1,13 @@
 import { Express } from 'express'
 
-import { ServiceRegistry } from '@openforis/arena-core'
-
-import { ExpressInitializer } from '../../server'
-import { ServerServiceType } from '../../server/arenaServer/serverServiceType'
-import { DataQueryService } from '../../service'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { Requests } from '../../utils'
 
 import { ApiEndpoint } from '../endpoint'
+import { getDataQueryService } from './common'
 import { ApiAuthMiddleware } from '../middleware'
 
 const { requireSurveyViewPermission } = ApiAuthMiddleware
-
-const getDataQueryService = (): DataQueryService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.dataQuery)
 
 export const DataQueryUpdate: ExpressInitializer = {
   init: (express: Express): void => {

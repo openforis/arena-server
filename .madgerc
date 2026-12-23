@@ -1,0 +1,6 @@
+{
+  "fileExtensions": ["ts"],
+  "excludeRegExp": ["/tests/"],
+  "tsConfig": "tsconfig.json",
+  "detectiveOptions": { "ts": { "skipTypeImports": true } }
+}

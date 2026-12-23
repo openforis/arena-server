@@ -4,9 +4,9 @@ import { getAllIds } from './getAllIds'
 import { get } from './get'
 
 export type { SurveyDocOptions, RenderContext, SurveyDocRenderer } from './docExport'
-export { walkSurvey, walkEntityDef, walkEntityChildren } from './docExport'
+export { walkSurvey } from './docExport'
 
-export type { SurveyDocxOptions } from './docxExport'
+export type { SurveyDocxOptions, SurveyDocxResult } from './docxExport'
 export { DocxSurveyDocRenderer, SurveyDocxGenerator } from './docxExport'
 
 export type { SurveyPdfOptions, SurveyPdfResult, PdfElement } from './pdfExport'

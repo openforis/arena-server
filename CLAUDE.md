@@ -28,6 +28,7 @@ Arena Server is a Node.js/Express/PostgreSQL backend service library for the Ope
 - `npm run lint` - Run ESLint on TypeScript files
 - `npm run lint:fix` - Auto-fix linting issues
 - `npm run format` - Format code with Prettier
+- `yarn check:cycles` - Fail on circular imports (madge, type-only imports ignored; also run in CI)
 - Husky pre-commit hooks run lint-staged (ESLint + Prettier on staged files)
 
 ### Database Migrations
@@ -118,6 +119,8 @@ docker container restart arena-db
 ```
 
 ## Key Patterns
+
+**Layers**: `api` → `service` → `repository` → `db`. API modules, middleware, `webSocket` and `clusterBus` call services, never repositories or `db`; repositories never import services. Shared types and errors live in lower layers (`ServerServiceType` in `service/`, `ServerError` in `utils/`), so lower layers never import `server/` or `api/`. Import other folders through their `index.ts` (or a service module's `index.ts`), use `import type` for type-only imports, and keep `yarn check:cycles` clean.
 
 **Service Registration**: Services are registered in `src/server/arenaServer/registerServices.ts` before app initialization
 

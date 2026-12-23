@@ -32,7 +32,7 @@ export const update = (
 
   const sql = updateBuilder
     .where(`${table.uuid} = $/uuid/`)
-    .returning(table.uuid, table.status, table.props, table.createdByUserUuid, table.dateCreated, table.dateModified)
+    .returning(...table.columns)
     .build()
 
   return client.one<ArenaMessage>(sql, { status, props, uuid }, transformCallback)

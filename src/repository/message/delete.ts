@@ -18,7 +18,7 @@ export const deleteByUuid = (uuid: string, client: BaseProtocol = DB): Promise<A
   const sql = new SqlDeleteBuilder()
     .deleteFrom(table)
     .where(values)
-    .returning(table.uuid, table.status, table.props, table.createdByUserUuid, table.dateCreated, table.dateModified)
+    .returning(...table.columns)
     .build()
 
   return client.oneOrNone<ArenaMessage>(sql, values, transformCallback)

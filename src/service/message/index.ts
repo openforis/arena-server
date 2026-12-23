@@ -1,4 +1,4 @@
-import { ArenaService, ArenaMessage, MessageNotificationType, Messages, ArenaUser } from '@openforis/arena-core'
+import { ArenaService, ArenaMessage, Messages, ArenaUser } from '@openforis/arena-core'
 
 import { BaseProtocol } from '../../db'
 import { MessageRepository } from '../../repository/message'
@@ -10,7 +10,7 @@ export interface MessageService extends ArenaService {
 
   deleteByUuid(uuid: string, client?: BaseProtocol): Promise<ArenaMessage | null>
 
-  count(): Promise<number>
+  count(client?: BaseProtocol): Promise<number>
 
   getAll(client?: BaseProtocol): Promise<ArenaMessage[]>
 
@@ -28,13 +28,9 @@ export interface MessageService extends ArenaService {
 }
 
 const getNotifiedToUser = async (user: ArenaUser, client?: BaseProtocol): Promise<ArenaMessage[]> => {
-  const messages = await MessageRepository.getAllSent(client)
-  const filteredMessages = messages.filter(
-    (message) =>
-      Messages.getNotificationTypes(message).includes(MessageNotificationType.PushNotification) &&
-      Messages.isTargetingUser(user)(message)
-  )
-  return filteredMessages.map((message) => Messages.clearHiddenProps(message))
+  // the notification type is filtered in the query; the targeted users depend on the user's groups (arena-core)
+  const messages = await MessageRepository.getAllSentPushNotifications(client)
+  return messages.filter(Messages.isTargetingUser(user)).map((message) => Messages.clearHiddenProps(message))
 }
 
 export const MessageServiceServer: MessageService = {

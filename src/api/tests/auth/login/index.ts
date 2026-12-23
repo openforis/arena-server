@@ -2,8 +2,7 @@ import { AuthGroupName, ServiceRegistry, ArenaUser, UserFactory } from '@openfor
 
 import { DB } from '../../../../db'
 import { ApiEndpoint } from '../../../endpoint'
-import { ServerServiceType } from '../../../../server'
-import { SurveyDataMigrationServiceServer } from '../../../../service'
+import { SurveyDataMigrationServiceServer, ServerServiceType } from '../../../../service'
 import { mockUser, mockUserInvalid } from '../../mock/user'
 import { ApiTest } from '../../utils/apiTest'
 import { passwordEncrypted } from '../../utils/insertTestUser'
@@ -79,7 +78,7 @@ const loginTests = (): void =>
       const surveyId = await insertSurveyAsCurrentOfUserWithoutRoles()
       const serviceRegistry = ServiceRegistry.getInstance()
       serviceRegistry.registerService(ServerServiceType.surveyDataMigration, {
-        isPending: async ({ surveyId: surveyIdParam }: { surveyId: number }) => surveyIdParam === surveyId,
+        isPending: ({ surveyId: surveyIdParam }: { surveyId: number }) => Promise.resolve(surveyIdParam === surveyId),
       })
       try {
         const { body } = await globalThis.api

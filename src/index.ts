@@ -8,7 +8,6 @@ export type { ClusterEvent } from './clusterBus'
 
 export {
   DB,
-  DBMigrator,
   SqlSelectBuilder,
   SQLs,
   Schemata,
@@ -31,7 +30,9 @@ export {
   TableUserGroup,
   TableUserGroupUser,
 } from './db'
-export type { BaseProtocol, SurveySchemaMigrationNotifier, SurveySchemaMigrationNotifierParams } from './db'
+export type { BaseProtocol } from './db'
+export { DBMigrator } from './db/dbMigrator'
+export type { SurveySchemaMigrationNotifier, SurveySchemaMigrationNotifierParams } from './db/dbMigrator'
 
 export { Logger } from './log'
 
@@ -63,7 +64,7 @@ export {
 } from './repository'
 export type { JobRow, JobWorkerRow } from './repository'
 
-export type { SurveyDocxOptions, SurveyPdfOptions } from './service/survey'
+export type { SurveyDocxOptions, SurveyDocxResult, SurveyPdfOptions, SurveyPdfResult } from './service/survey'
 export type { SurveyDataMigrationService, AuthProviderService, AuthProviderInput, UserAccessService } from './service'
 export { AuthProviderErrorKeys } from './service'
 export { ExternalLoginErrorKeys } from './service/externalLogin'

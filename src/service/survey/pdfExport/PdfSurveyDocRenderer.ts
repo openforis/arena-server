@@ -1,30 +1,40 @@
-import type {
-  ArenaNodeDefBoolean,
-  ArenaNodeDefCode,
-  ArenaNodeDefCoordinate,
-  ArenaNodeDefTaxon,
-} from '@openforis/arena-core'
-import { NodeDefs, NodeDefType, RecordNodeValues, Surveys, Taxa } from '@openforis/arena-core'
-
+import { type AttributeView, type AttributeViewField, buildAttributeView } from '../docExport/attributeView'
+import { EMPTY_FIELD } from '../docExport/common'
+import { type DocImageType, MAX_IMAGE_HEIGHT, MAX_IMAGE_WIDTH } from '../docExport/imageUtils'
 import type { GridRow, SurveyDocRenderer } from '../docExport/SurveyDocRenderer'
-import {
-  EMPTY_FIELD,
-  EMPTY_SHORT,
-  formatNodeValue,
-  getBooleanValueLabel,
-  getCategoryItemLabel,
-  getCoordinateLabelByField,
-  getValueFields,
-  isNodeBlank,
-  isNodeFilled,
-  label,
-} from '../docExport/common'
 import type { AttributeRendererArgs, RenderLimits } from '../docExport/types'
-import { calculateScaledDimensions, getImageDimensions } from '../docxExport/ImageUtils'
 import type { PdfElement } from './PdfElement'
 
-const MAX_IMAGE_WIDTH = 500
-const MAX_IMAGE_HEIGHT = 500
+const PDF_IMAGE_TYPES: ReadonlySet<DocImageType> = new Set(['png', 'jpg'])
+
+const toPdfField = ({
+  label,
+  value,
+  placeholder,
+}: AttributeViewField): { label: string; value?: string; placeholder?: string } =>
+  value === undefined
+    ? { label, placeholder: placeholder?.map((part) => part.text).join('') ?? EMPTY_FIELD }
+    : { label, value }
+
+const toPdfElements = (view: AttributeView, depth: number): PdfElement[] => {
+  switch (view.kind) {
+    case 'formHeader':
+      return [{ kind: 'heading', text: view.text, level: Math.min(depth + 2, 6) }]
+    case 'field':
+      return [{ kind: 'fieldRow', ...toPdfField(view) }]
+    case 'checkboxes':
+      return [{ kind: 'checkboxRow', label: view.label, options: view.options }]
+    case 'composite':
+      return [{ kind: 'compositeBlock', label: view.label, subFields: view.subFields.map(toPdfField) }]
+    case 'image': {
+      const { label, fileName, buffer, type, width, height } = view
+      // pdfkit embeds only png and jpg images
+      return PDF_IMAGE_TYPES.has(type)
+        ? [{ kind: 'image', label, buffer, width, height }]
+        : [{ kind: 'fieldRow', label, value: fileName }]
+    }
+  }
+}
 
 export class PdfSurveyDocRenderer implements SurveyDocRenderer<PdfElement> {
   // ─── Document-level ───────────────────────────────────────────────────────
@@ -85,204 +95,7 @@ export class PdfSurveyDocRenderer implements SurveyDocRenderer<PdfElement> {
 
   // ─── Attribute rendering ──────────────────────────────────────────────────
 
-  async renderAttribute({ nodeDef, context, depth, node, limits }: AttributeRendererArgs): Promise<PdfElement[]> {
-    switch (nodeDef.type) {
-      case NodeDefType.boolean:
-        return this.renderBoolean({ nodeDef: nodeDef as ArenaNodeDefBoolean, context, node })
-      case NodeDefType.code:
-        return this.renderCode({ nodeDef: nodeDef as ArenaNodeDefCode, context, node })
-      case NodeDefType.coordinate:
-        return this.renderCoordinate({ nodeDef: nodeDef as ArenaNodeDefCoordinate, context, node })
-      case NodeDefType.taxon:
-        return this.renderTaxon({ nodeDef: nodeDef as ArenaNodeDefTaxon, context, node })
-      case NodeDefType.file:
-        return this.renderFile({ nodeDef, context, depth, node, limits })
-      case NodeDefType.formHeader:
-        return [{ kind: 'heading', text: label(nodeDef, context.lang), level: Math.min(depth + 2, 6) }]
-      default:
-        return this.renderSimpleField({ nodeDef, context, node })
-    }
-  }
-
-  // ─── Per-type attribute renderers ─────────────────────────────────────────
-
-  private renderSimpleField({
-    nodeDef,
-    context,
-    node,
-  }: Pick<AttributeRendererArgs, 'nodeDef' | 'context' | 'node'>): PdfElement[] {
-    const lbl = label(nodeDef, context.lang)
-    if (isNodeFilled(node)) {
-      return [{ kind: 'fieldRow', label: lbl, value: formatNodeValue(nodeDef, context, node) }]
-    }
-    return [{ kind: 'fieldRow', label: lbl, placeholder: EMPTY_FIELD }]
-  }
-
-  private renderBoolean({
-    nodeDef,
-    context,
-    node,
-  }: {
-    nodeDef: ArenaNodeDefBoolean
-    context: AttributeRendererArgs['context']
-    node: AttributeRendererArgs['node']
-  }): PdfElement[] {
-    const hasValue = isNodeFilled(node)
-    const isTrue = hasValue && (node.value === true || node.value === 'true')
-    return [
-      {
-        kind: 'checkboxRow',
-        label: label(nodeDef, context.lang),
-        options: [
-          { text: getBooleanValueLabel(context, nodeDef, true), checked: hasValue ? isTrue : false },
-          { text: getBooleanValueLabel(context, nodeDef, false), checked: hasValue ? !isTrue : false },
-        ],
-      },
-    ]
-  }
-
-  private renderCode({
-    nodeDef,
-    context,
-    node,
-  }: {
-    nodeDef: ArenaNodeDefCode
-    context: AttributeRendererArgs['context']
-    node: AttributeRendererArgs['node']
-  }): PdfElement[] {
-    const lbl = label(nodeDef, context.lang)
-    const { survey, lang } = context
-    const items = survey.refData ? Surveys.getCategoryItemsByNodeDef({ survey, nodeDef }) : []
-
-    const selectedItemUuid = node ? RecordNodeValues.getItemUuid(node) : undefined
-    const showAsCheckboxes = items.length > 0 && items.length <= 8
-
-    if (showAsCheckboxes) {
-      return [
-        {
-          kind: 'checkboxRow',
-          label: lbl,
-          options: items.map((item) => ({
-            text: getCategoryItemLabel(item, lang),
-            checked: selectedItemUuid !== undefined && item.uuid === selectedItemUuid,
-          })),
-        },
-      ]
-    }
-
-    if (selectedItemUuid !== undefined) {
-      const selectedItem = node?.refData?.categoryItem
-      const displayValue = selectedItem
-        ? getCategoryItemLabel(selectedItem, lang)
-        : (node?.value?.code ?? selectedItemUuid)
-      return [{ kind: 'fieldRow', label: lbl, value: String(displayValue) }]
-    }
-
-    const sizeLabel = items.length > 0 ? ` (${items.length} options)` : ''
-    return [{ kind: 'fieldRow', label: lbl, placeholder: `[select${sizeLabel}]` }]
-  }
-
-  private renderCoordinate({
-    nodeDef,
-    context,
-    node,
-  }: {
-    nodeDef: ArenaNodeDefCoordinate
-    context: AttributeRendererArgs['context']
-    node: AttributeRendererArgs['node']
-  }): PdfElement[] {
-    const lbl = label(nodeDef, context.lang)
-    const hasValue = isNodeFilled(node)
-    const val = hasValue ? (node.value ?? {}) : null
-    const valueFields = getValueFields(nodeDef)
-    const labelByField = getCoordinateLabelByField(nodeDef, context)
-    return [
-      {
-        kind: 'compositeBlock',
-        label: lbl,
-        subFields: valueFields.map((field) => ({
-          label: labelByField[field],
-          value: hasValue ? String(val?.[field] ?? '') : undefined,
-          placeholder: hasValue ? undefined : EMPTY_SHORT,
-        })),
-      },
-    ]
-  }
-
-  private renderTaxon({
-    nodeDef,
-    context,
-    node,
-  }: {
-    nodeDef: ArenaNodeDefTaxon
-    context: AttributeRendererArgs['context']
-    node: AttributeRendererArgs['node']
-  }): PdfElement[] {
-    const lbl = label(nodeDef, context.lang)
-    const hasValue = isNodeFilled(node)
-    const taxon = hasValue ? node.refData?.taxon : undefined
-    const vernacularNameVisible = NodeDefs.isFieldVisible(RecordNodeValues.ValuePropsTaxon.vernacularName)(nodeDef)
-    const vernacularNameUuid = node ? RecordNodeValues.getVernacularNameUuid(node) : undefined
-    const { vernacularName } =
-      vernacularNameUuid && taxon ? Taxa.getVernacularNameAndLang(vernacularNameUuid)(taxon) : {}
-
-    const subFields = [
-      {
-        label: context.i18n.t('surveyForm:nodeDefTaxon.code'),
-        value: taxon ? (Taxa.getCode(taxon) ?? '') : undefined,
-        placeholder: hasValue ? undefined : EMPTY_SHORT,
-      },
-      {
-        label: context.i18n.t('surveyForm:nodeDefTaxon.scientificName'),
-        value: taxon ? Taxa.getScientificName(taxon) : undefined,
-        placeholder: hasValue ? undefined : EMPTY_FIELD,
-      },
-    ]
-
-    if (vernacularNameVisible) {
-      subFields.push({
-        label: context.i18n.t('surveyForm:nodeDefTaxon.vernacularName'),
-        value: vernacularName,
-        placeholder: hasValue ? undefined : EMPTY_FIELD,
-      })
-    }
-
-    return [{ kind: 'compositeBlock', label: lbl, subFields }]
-  }
-
-  private async renderFile({
-    nodeDef,
-    context,
-    depth: _depth,
-    node,
-    limits,
-  }: AttributeRendererArgs): Promise<PdfElement[]> {
-    const lbl = label(nodeDef, context.lang)
-
-    if (isNodeBlank(node)) {
-      return [{ kind: 'fieldRow', label: lbl, placeholder: '[file attachment]' }]
-    }
-
-    const nodeDefFile = nodeDef as typeof nodeDef & { props?: { fileType?: string } }
-    if (nodeDefFile.props?.fileType === 'image' && context.fileProvider) {
-      const fileUuid = RecordNodeValues.getFileUuid(node!)
-      if (fileUuid) {
-        try {
-          const buffer = await context.fileProvider(fileUuid)
-          const maxWidth = limits?.maxImageWidth ?? MAX_IMAGE_WIDTH
-          const maxHeight = limits?.maxImageHeight ?? MAX_IMAGE_HEIGHT
-          const dims = getImageDimensions(buffer)
-          const { width, height } = dims
-            ? calculateScaledDimensions(dims.width, dims.height, maxWidth, maxHeight)
-            : { width: maxWidth, height: maxHeight }
-          return [{ kind: 'image', label: lbl, buffer, width, height }]
-        } catch {
-          // fall through to filename
-        }
-      }
-    }
-
-    const attachedFileName = node ? (RecordNodeValues.getFileName(node) ?? '[attached file]') : '[attached file]'
-    return [{ kind: 'fieldRow', label: lbl, value: attachedFileName }]
+  async renderAttribute(args: AttributeRendererArgs): Promise<PdfElement[]> {
+    return toPdfElements(await buildAttributeView(args), args.depth)
   }
 }

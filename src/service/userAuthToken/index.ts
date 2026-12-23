@@ -13,7 +13,7 @@ import {
   UUIDs,
 } from '@openforis/arena-core'
 
-import { DB } from '../../db'
+import { BaseProtocol, DB } from '../../db'
 
 import { Logger } from '../../log'
 import { ProcessEnv } from '../../processEnv'
@@ -111,26 +111,20 @@ const inheritAppInfo = ({
 }): ArenaUserAuthRefreshTokenProps =>
   props?.appInfo || !previousProps?.appInfo ? props : { ...props, appInfo: previousProps.appInfo }
 
+const verifyAuthToken = <P extends ArenaUserTokenPayload>(token: string): P =>
+  jwt.verify(token, ProcessEnv.userAuthTokenSecret, { algorithms: jwtAlgorithms }) as P
+
 const verifyAndFetchRefreshTokenRecord = async ({
   refreshToken,
-  userAuthTokenService,
   t,
 }: {
   refreshToken: string
-  userAuthTokenService: ArenaUserAuthTokenService
   t: pgPromise.IBaseProtocol<any>
 }): Promise<ArenaUserAuthRefreshToken | null> => {
   try {
-    const decodedPayload = userAuthTokenService.verifyAuthToken(refreshToken) as ArenaUserAuthRefreshTokenPayload
-    const { uuid } = decodedPayload
-
-    const tokenRecord = await UserRefreshTokenRepository.getByUuid(uuid, { includeRevoked: false }, t)
-
-    if (!tokenRecord || tokenRecord.revoked || new Date() > tokenRecord.expiresAt) {
-      // If found but revoked/expired, reject. If not found, it's invalid.
-      return null
-    }
-    return tokenRecord
+    const { uuid } = verifyAuthToken<ArenaUserAuthRefreshTokenPayload>(refreshToken)
+    // revoked and expired tokens are not found
+    return await UserRefreshTokenRepository.getByUuid(uuid, { includeRevoked: false }, t)
   } catch (error) {
     logger.error(`Error verifying and fetching refresh token record: ${error}`)
     return null
@@ -161,13 +155,13 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
   async getByUuid(tokenUuid: string): Promise<ArenaUserAuthRefreshToken | null> {
     return UserRefreshTokenRepository.getByUuid(tokenUuid)
   },
-  async revoke(options: { tokenUuid: string }): Promise<void> {
+  async revoke(options: { tokenUuid: string }, dbClient: BaseProtocol = DB): Promise<void> {
     const { tokenUuid } = options
-    return UserRefreshTokenRepository.revoke(tokenUuid)
+    return UserRefreshTokenRepository.revoke(tokenUuid, dbClient)
   },
-  async revokeAll(options: { userUuid: string }): Promise<void> {
+  async revokeAll(options: { userUuid: string }, dbClient: BaseProtocol = DB): Promise<void> {
     const { userUuid } = options
-    return UserRefreshTokenRepository.revokeAll({ userUuid })
+    return UserRefreshTokenRepository.revokeAll({ userUuid }, dbClient)
   },
   rotateTokens(
     options: {
@@ -182,7 +176,7 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
     }
     return dbClient
       .tx(async (t: pgPromise.ITask<any>) => {
-        const tokenRecord = await verifyAndFetchRefreshTokenRecord({ refreshToken, userAuthTokenService: this, t })
+        const tokenRecord = await verifyAndFetchRefreshTokenRecord({ refreshToken, t })
         if (!tokenRecord) {
           return null
         }
@@ -214,9 +208,12 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
   async deleteExpired(): Promise<number> {
     return UserRefreshTokenRepository.deleteExpired()
   },
-  verifyAuthToken<P extends ArenaUserTokenPayload>(token: string): P {
-    return jwt.verify(token, ProcessEnv.userAuthTokenSecret, { algorithms: jwtAlgorithms }) as P
-  },
+  verifyAuthToken,
 }
 
-export { jwtExpiresMs, jwtRefreshTokenExpireMs, jwtRefreshTokenMobileExpireMs } from './userAuthTokenServiceConstants'
+export {
+  jwtAlgorithms,
+  jwtExpiresMs,
+  jwtRefreshTokenExpireMs,
+  jwtRefreshTokenMobileExpireMs,
+} from './userAuthTokenServiceConstants'

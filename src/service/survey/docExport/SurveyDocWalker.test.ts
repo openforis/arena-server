@@ -80,7 +80,88 @@ const buildSurveyWithOwnPagePlot = async () => {
   return { survey, record, rootDef, plotDef }
 }
 
+const setPageUuid = (nodeDef: ArenaNodeDefEntity): void => {
+  Objects.setInPath({ obj: nodeDef, path: ['props', 'layout', cycle, 'pageUuid'], value: UUIDs.v4() })
+}
+
+const setLayoutChildren = (entityDef: ArenaNodeDefEntity, childUuids: string[]): void => {
+  const layoutChildren = childUuids.map((uuid, x) => ({ i: uuid, x, y: 0, w: 1, h: 1 }))
+  Objects.setInPath({ obj: entityDef, path: ['props', 'layout', cycle, 'layoutChildren'], value: layoutChildren })
+}
+
+const gridRenderer: SurveyDocRenderer<string> = {
+  ...stringRenderer,
+  renderGridTable: (rows) => [`GRID[${rows.flatMap((row) => row.flatMap((cell) => cell.content)).join(',')}]`],
+}
+
 describe('walkSurvey', () => {
+  test('full export: inline child entity of an entity with a page is rendered once', async () => {
+    const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef('cluster', integerDef('cluster_id').key(), entityDef('tree', integerDef('tree_id')))
+    ).build()
+    setPageUuid(Surveys.getNodeDefRoot({ survey }) as ArenaNodeDefEntity)
+
+    const { sections } = await walkSurvey({ survey, i18n, cycle }, stringRenderer)
+
+    const elements = sections.flatMap((section) => section.elements)
+    expect(elements.filter((el) => el.startsWith('H:tree'))).toHaveLength(1)
+    expect(elements.filter((el) => el === 'A:tree_id')).toHaveLength(1)
+  })
+
+  test('full export: entities in grid cells have no page breaks and own page descendants follow the grid', async () => {
+    const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef(
+        'cluster',
+        integerDef('cluster_id').key(),
+        entityDef('plot', integerDef('plot_id').key(), entityDef('tree', integerDef('tree_id'))).multiple()
+      )
+    ).build()
+    const rootDef = Surveys.getNodeDefRoot({ survey }) as ArenaNodeDefEntity
+    const clusterIdDef = Surveys.getNodeDefByName({ survey, name: 'cluster_id' })
+    const plotDef = Surveys.getNodeDefByName({ survey, name: 'plot' }) as ArenaNodeDefEntity
+    const treeDef = Surveys.getNodeDefByName({ survey, name: 'tree' }) as ArenaNodeDefEntity
+    setLayoutChildren(rootDef, [clusterIdDef.uuid, plotDef.uuid])
+    setOwnPage(treeDef, plotDef)
+
+    const { sections } = await walkSurvey({ survey, i18n, cycle }, gridRenderer)
+
+    const elements = sections.flatMap((section) => section.elements)
+    const gridIndex = elements.findIndex((el) => el.startsWith('GRID['))
+    const grid = elements[gridIndex]
+    expect(grid).toContain('H:plot,')
+    expect(grid).not.toContain('BREAK')
+    expect(grid).not.toContain('tree')
+    expect(elements.slice(gridIndex + 1)).toEqual(['H:tree|BREAK', 'A:tree_id'])
+  })
+
+  test('grid cell limits: computed for the orientation of the section', async () => {
+    const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
+    const survey = await new SurveyBuilder(
+      user,
+      entityDef('cluster', integerDef('cluster_id').key(), integerDef('cluster_size'))
+    ).build()
+    const rootDef = Surveys.getNodeDefRoot({ survey }) as ArenaNodeDefEntity
+    const childUuids = ['cluster_id', 'cluster_size'].map((name) => Surveys.getNodeDefByName({ survey, name }).uuid)
+    setLayoutChildren(rootDef, childUuids)
+    const orientations: PrintOrientation[] = []
+    const renderer: SurveyDocRenderer<string> = {
+      ...gridRenderer,
+      getGridCellLimits: (_columnCount, _columnSpan, orientation) => {
+        orientations.push(orientation)
+        return undefined
+      },
+    }
+
+    await walkSurvey({ survey, i18n, cycle, orientation: 'landscape' }, renderer)
+
+    expect(orientations.length).toBeGreaterThan(0)
+    expect(orientations.every((orientation) => orientation === 'landscape')).toBe(true)
+  })
+
   test('full export default: one portrait section with survey title', async () => {
     const user = UserFactory.createInstance({ email: 'test@example.com', name: 'Test User' })
     const survey = await new SurveyBuilder(user, entityDef('cluster', integerDef('cluster_id').key())).build()

@@ -1,3 +1,5 @@
+import { Response } from 'express'
+
 import {
   ServiceRegistry,
   ServiceType,
@@ -6,14 +8,16 @@ import {
   ArenaUserGroupProps,
 } from '@openforis/arena-core'
 
-import { ServerError, ServerErrorCode } from '../../server'
-import { ServerServiceType } from '../../server/arenaServer/serverServiceType'
-import { UserGroupService } from '../../service'
+import { ServerError, ServerErrorCode } from '../../utils'
+import { UserGroupService, ServerServiceType } from '../../service'
+import { getRequestSurvey } from '../middleware/auth'
 
 export const getUserGroupService = (): UserGroupService =>
   ServiceRegistry.getInstance().getService(ServerServiceType.userGroup) as UserGroupService
 
-export const getSurveyUuid = async (surveyId: number): Promise<string> => {
+export const getSurveyUuid = async (res: Response, surveyId: number): Promise<string> => {
+  const requestSurvey = getRequestSurvey(res, surveyId)
+  if (requestSurvey) return requestSurvey.uuid
   const surveyService = ServiceRegistry.getInstance().getService(ServiceType.survey) as ArenaSurveyService
   const survey = await surveyService.get({ surveyId })
   return survey.uuid
@@ -25,15 +29,16 @@ export const getSurveyUuid = async (surveyId: number): Promise<string> => {
  * just by guessing/knowing its uuid.
  */
 export const getUserGroupBelongingToSurvey = async (params: {
+  res: Response
   surveyId: number
   groupUuid: string
 }): Promise<{ surveyUuid: string; userGroup: ArenaUserGroup }> => {
-  const { surveyId, groupUuid } = params
+  const { res, surveyId, groupUuid } = params
 
-  const surveyUuid = await getSurveyUuid(surveyId)
-
-  const service = getUserGroupService()
-  const userGroup = await service.getByUuid({ uuid: groupUuid })
+  const [surveyUuid, userGroup] = await Promise.all([
+    getSurveyUuid(res, surveyId),
+    getUserGroupService().getByUuid({ uuid: groupUuid }),
+  ])
 
   if (userGroup?.surveyUuid !== surveyUuid) {
     throw new ServerError('appErrors.userGroup.notFound', { groupUuid }, ServerErrorCode.NOT_FOUND)

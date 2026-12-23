@@ -1,6 +1,6 @@
 import { Express } from 'express'
 
-import { ExpressInitializer } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { Requests } from '../../utils'
 
 import { ApiEndpoint } from '../endpoint'
@@ -19,7 +19,7 @@ export const UserGroupUpdate: ExpressInitializer = {
           const { surveyId, groupUuid } = Requests.getParams(req)
           const { props } = req.body
 
-          const { surveyUuid } = await getUserGroupBelongingToSurvey({ surveyId, groupUuid })
+          const { surveyUuid } = await getUserGroupBelongingToSurvey({ res, surveyId, groupUuid })
           const propsSanitized = await sanitizeReadableGroupUuids({ surveyUuid, groupUuid, props })
 
           const service = getUserGroupService()

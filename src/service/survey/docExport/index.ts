@@ -8,7 +8,7 @@ export type {
   SurveyDocSection,
 } from './types'
 export type { SurveyDocRenderer, GridCellContent, GridRow } from './SurveyDocRenderer'
-export { walkSurvey, walkEntityDef, walkEntityChildren } from './SurveyDocWalker'
+export { walkSurvey } from './SurveyDocWalker'
 export { resolvePrintOrientation, DEFAULT_PRINT_ORIENTATION } from './printOrientation'
 export {
   label,

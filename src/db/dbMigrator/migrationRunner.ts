@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { Logger } from '../../log'
-import { BaseProtocol, DB } from '../db'
+import type { BaseProtocol } from '../db'
+import { DB } from '../db'
 import { Schemata } from '../schemata'
 
 const logger = new Logger('DBMigrator')

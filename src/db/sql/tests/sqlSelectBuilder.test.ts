@@ -1,4 +1,4 @@
-import { TableAuthGroup } from '../../table'
+import { TableAuthGroup, TableAuthGroupUser } from '../../table'
 import { SqlSelectBuilder } from '../sqlSelectBuilder'
 
 const select = 'SELECT _ag.uuid, _ag.survey_uuid, _ag.name, _ag.permissions, _ag.record_steps'
@@ -150,5 +150,22 @@ describe('SqlSelectBuilder builds correct:', () => {
       .orderBy(tableAuthGroup.name, tableAuthGroup.permissions)
       .build()
     expect(sql).toBe(`${select} ${from} ${where} ${groupBy} ${orderBy} ${offset} ${limit}`)
+  })
+
+  test('offset 0 and limit 0 are kept', async () => {
+    const tableAuthGroup = new TableAuthGroup()
+
+    const sql = new SqlSelectBuilder().select(tableAuthGroup.uuid).from(tableAuthGroup).offset(0).limit(0).build()
+
+    expect(sql).toBe(`SELECT _ag.uuid ${from} OFFSET 0 LIMIT 0`)
+  })
+
+  test('multiple from tables are separated by commas', async () => {
+    const tableAuthGroup = new TableAuthGroup()
+    const tableAuthGroupUser = new TableAuthGroupUser()
+
+    const sql = new SqlSelectBuilder().select(tableAuthGroup.uuid).from(tableAuthGroup, tableAuthGroupUser).build()
+
+    expect(sql).toBe(`SELECT _ag.uuid ${from}, public."auth_group_user" AS _agu`)
   })
 })

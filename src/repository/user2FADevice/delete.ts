@@ -1,9 +1,9 @@
 import { BaseProtocol, DB, SqlDeleteBuilder, TableUser2FADevice } from '../../db'
 
-const deleteWhereCondition = async (values: Record<string, any>, client: BaseProtocol = DB): Promise<void> => {
+const deleteWhereCondition = (values: Record<string, any>, client: BaseProtocol = DB): Promise<number> => {
   const table = new TableUser2FADevice()
   const sql = new SqlDeleteBuilder().deleteFrom(table).where(values).build()
-  await client.none(sql, values)
+  return client.result(sql, values, (result) => result.rowCount)
 }
 
 /**
@@ -12,6 +12,7 @@ const deleteWhereCondition = async (values: Record<string, any>, client: BasePro
  * @param deviceUuid - The device UUID
  * @param userUuid - The user UUID (to ensure the device belongs to the user)
  * @param client - Database client
+ * @returns The number of deleted devices (0 or 1).
  */
 export const deleteByDeviceUuid = async (
   {
@@ -22,10 +23,10 @@ export const deleteByDeviceUuid = async (
     userUuid: string
   },
   client: BaseProtocol = DB
-): Promise<void> => {
+): Promise<number> => {
   const table = new TableUser2FADevice()
   const values = { [table.uuid.columnName]: deviceUuid, [table.userUuid.columnName]: userUuid }
-  await deleteWhereCondition(values, client)
+  return deleteWhereCondition(values, client)
 }
 
 /**

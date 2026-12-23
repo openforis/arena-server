@@ -24,7 +24,7 @@ export const transformCallback = (options: {
   skip?: string[]
 }): any => {
   const { row, draft = false, assocPublishedDraft = false, backup = false, skip = [] } = options
-  if (row === null) {
+  if (row == null) {
     return null
   }
 

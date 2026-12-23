@@ -1,6 +1,6 @@
 import { Express } from 'express'
 
-import { ExpressInitializer } from '../../server'
+import type { ExpressInitializer } from '../../server/expressInitializer'
 import { Requests } from '../../utils'
 
 import { ApiEndpoint } from '../endpoint'
@@ -17,7 +17,7 @@ export const UserGroupRead: ExpressInitializer = {
       async (req, res, next) => {
         try {
           const { surveyId } = Requests.getParams(req)
-          const surveyUuid = await getSurveyUuid(surveyId)
+          const surveyUuid = await getSurveyUuid(res, surveyId)
 
           const service = getUserGroupService()
           const count = await service.count({ surveyUuid })
@@ -32,7 +32,7 @@ export const UserGroupRead: ExpressInitializer = {
     express.get(ApiEndpoint.userGroup.userGroups(':surveyId'), requireSurveyViewPermission, async (req, res, next) => {
       try {
         const { surveyId } = Requests.getParams(req)
-        const surveyUuid = await getSurveyUuid(surveyId)
+        const surveyUuid = await getSurveyUuid(res, surveyId)
 
         const service = getUserGroupService()
         const list = await service.getAll({ surveyUuid })
@@ -50,7 +50,7 @@ export const UserGroupRead: ExpressInitializer = {
         try {
           const { surveyId, groupUuid } = Requests.getParams(req)
 
-          const { userGroup } = await getUserGroupBelongingToSurvey({ surveyId, groupUuid })
+          const { userGroup } = await getUserGroupBelongingToSurvey({ res, surveyId, groupUuid })
 
           res.json(userGroup)
         } catch (error) {
@@ -66,7 +66,7 @@ export const UserGroupRead: ExpressInitializer = {
         try {
           const { surveyId, groupUuid } = Requests.getParams(req)
 
-          await getUserGroupBelongingToSurvey({ surveyId, groupUuid })
+          await getUserGroupBelongingToSurvey({ res, surveyId, groupUuid })
 
           const service = getUserGroupService()
           const list = await service.getMembers({ groupUuid })

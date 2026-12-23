@@ -1,6 +1,6 @@
 import { Objects } from '@openforis/arena-core'
 import { SqlBuilder } from './sqlBuilder'
-import { Table } from '../table'
+import type { Table } from '../table'
 
 interface ValuesByColumn {
   [key: string]: any

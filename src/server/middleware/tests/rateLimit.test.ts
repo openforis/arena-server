@@ -13,6 +13,9 @@ const createApp = (): Express => {
     app.post('/auth/token/refresh', (_req, res) => {
       res.json({ ok: true })
     })
+    app.post('/auth/login', (_req, res) => {
+      res.json({ ok: true })
+    })
   })
   return app
 }
@@ -28,5 +31,13 @@ describe('Rate limit', () => {
     expect((await request(app).post('/auth/token/refresh')).status).toBe(200)
     expect((await request(app).post('/auth/token/refresh/')).status).toBe(200)
     expect((await request(app).post('/AUTH/TOKEN/REFRESH')).status).toBe(429)
+  })
+
+  test('each path has its own counter', async () => {
+    const app = createApp()
+    expect((await request(app).post('/auth/token/refresh')).status).toBe(200)
+    expect((await request(app).post('/auth/token/refresh')).status).toBe(200)
+    expect((await request(app).post('/auth/token/refresh')).status).toBe(429)
+    expect((await request(app).post('/auth/login')).status).toBe(200)
   })
 })

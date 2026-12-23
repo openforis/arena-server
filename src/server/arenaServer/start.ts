@@ -19,7 +19,7 @@ export const start = async (app: ArenaApp): Promise<Server> => {
   createTerminus(server, {
     healthChecks: {
       '/healthcheck': async () => {
-        await DB.one(`select 1 from "user" limit 1`)
+        await DB.one('select 1')
       },
     },
     onShutdown,

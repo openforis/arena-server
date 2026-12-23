@@ -1,3 +1,4 @@
+export { ServerServiceType } from './serverServiceType'
 export type { DataQueryService } from './dataQuery'
 export { DataQueryServiceServer } from './dataQuery'
 export type { InfoService } from './info'
@@ -23,3 +24,5 @@ export { AuthProviderServiceServer, AuthProviderErrorKeys } from './authProvider
 export type { AuthProviderService, AuthProviderInput } from './authProvider'
 export { UserAccessServiceServer, userSignInRetentionDays } from './userAccess'
 export type { UserAccessService } from './userAccess'
+export { ConnectedSocketService } from './connectedSocket'
+export { WsRelayMessageService } from './wsRelayMessage'
