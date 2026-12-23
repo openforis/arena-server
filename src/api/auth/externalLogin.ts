@@ -1,22 +1,13 @@
 import * as crypto from 'node:crypto'
 import { CookieOptions, Express, Request, Response } from 'express'
 
-import {
-  ServiceRegistry,
-  ServiceType,
-  ArenaUser,
-  ArenaUserService,
-  Users,
-  UUIDs,
-  ArenaUuid,
-} from '@openforis/arena-core'
+import { ArenaUser, Users, UUIDs, ArenaUuid } from '@openforis/arena-core'
 
 import { Logger } from '../../log'
 import { AuthProviderWithSecret, ExternalIdentity } from '../../model'
 import { NodeEnv, ProcessEnv } from '../../processEnv'
 import type { ExpressInitializer } from '../../server/expressInitializer'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
-import { AuthProviderService, User2FAService, ServerServiceType } from '../../service'
 import {
   ExternalLoginErrorKeys,
   ExternalLoginFlow,
@@ -31,6 +22,7 @@ import {
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
 import { ApiAuthMiddleware } from '../middleware'
+import { getAuthProviderService, getUser2FAService, getUserService } from '../services'
 import { createSessionTokens, sendUser } from './login'
 
 const logger = new Logger('ExternalLoginAPI')
@@ -54,15 +46,6 @@ const codeChallengeRegExp = /^[\w-]{43}$/
 
 // only relative app paths, to avoid open redirects
 const returnToRegExp = /^\/app\/[\w/-]{0,200}$/
-
-const getAuthProviderService = (): AuthProviderService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.authProvider) as AuthProviderService
-
-const getUser2FAService = (): User2FAService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.user2FA) as User2FAService
-
-const getUserService = (): ArenaUserService =>
-  ServiceRegistry.getInstance().getService(ServiceType.user) as ArenaUserService
 
 const cookieOptions = (maxAge: number): CookieOptions => ({
   httpOnly: true,
@@ -392,31 +375,17 @@ const handleProviderIcon = async (req: Request, res: Response): Promise<void> =>
   res.send(icon.file)
 }
 
-const asyncHandler =
-  (handler: (req: Request, res: Response) => Promise<void> | void) =>
-  async (req: Request, res: Response, next: (error?: unknown) => void): Promise<void> => {
-    try {
-      await handler(req, res)
-    } catch (error) {
-      next(error)
-    }
-  }
-
 export const ExternalLoginApi: ExpressInitializer = {
   init: (express: Express): void => {
     const loginRateLimiters = ProcessEnv.loginRateLimitEnabled ? createLoginRateLimiters() : []
-    express.get(ApiEndpoint.auth.externalLoginProviders(), asyncHandler(handleProviders))
-    express.get(ApiEndpoint.auth.externalLoginProviderIcon(':providerId'), asyncHandler(handleProviderIcon))
+    express.get(ApiEndpoint.auth.externalLoginProviders(), handleProviders)
+    express.get(ApiEndpoint.auth.externalLoginProviderIcon(':providerId'), handleProviderIcon)
     // fixed paths first: they would otherwise match the provider id parameter
-    express.post(ApiEndpoint.auth.externalLoginTwoFactor(), ...loginRateLimiters, asyncHandler(handleTwoFactor))
-    express.post(ApiEndpoint.auth.externalLoginMobileToken(), ...loginRateLimiters, asyncHandler(handleMobileToken))
-    express.get(
-      ApiEndpoint.auth.externalLoginTestResult(),
-      ApiAuthMiddleware.requireAdminPermission,
-      asyncHandler(handleTestResult)
-    )
-    express.get(ApiEndpoint.auth.externalLoginStart(':providerId'), asyncHandler(handleStart))
-    express.get(ApiEndpoint.auth.externalLoginCallback(':providerId'), asyncHandler(handleCallback))
-    express.post(ApiEndpoint.auth.externalLoginTicket(':providerId'), asyncHandler(handleTicket))
+    express.post(ApiEndpoint.auth.externalLoginTwoFactor(), ...loginRateLimiters, handleTwoFactor)
+    express.post(ApiEndpoint.auth.externalLoginMobileToken(), ...loginRateLimiters, handleMobileToken)
+    express.get(ApiEndpoint.auth.externalLoginTestResult(), ApiAuthMiddleware.requireAdminPermission, handleTestResult)
+    express.get(ApiEndpoint.auth.externalLoginStart(':providerId'), handleStart)
+    express.get(ApiEndpoint.auth.externalLoginCallback(':providerId'), handleCallback)
+    express.post(ApiEndpoint.auth.externalLoginTicket(':providerId'), handleTicket)
   },
 }

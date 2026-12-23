@@ -4,60 +4,38 @@ import type { ExpressInitializer } from '../../server/expressInitializer'
 import { Requests } from '../../utils'
 
 import { ApiEndpoint } from '../endpoint'
-import { getDataQueryService } from './common'
 import { ApiAuthMiddleware } from '../middleware'
+import { getDataQueryService } from '../services'
 
 const { requireSurveyViewPermission } = ApiAuthMiddleware
 
 export const DataQueryRead: ExpressInitializer = {
   init: (express: Express): void => {
-    express.get(
-      ApiEndpoint.dataQuery.dataQueriesCount(':surveyId'),
-      requireSurveyViewPermission,
-      async (req, res, next) => {
-        try {
-          const { surveyId } = Requests.getParams(req)
+    express.get(ApiEndpoint.dataQuery.dataQueriesCount(':surveyId'), requireSurveyViewPermission, async (req, res) => {
+      const { surveyId } = Requests.getParams(req)
 
-          const service = getDataQueryService()
+      const count = await getDataQueryService().count({ surveyId })
 
-          const count = await service.count({ surveyId })
+      res.json({ count })
+    })
 
-          res.json({ count })
-        } catch (error) {
-          next(error)
-        }
-      }
-    )
+    express.get(ApiEndpoint.dataQuery.dataQueries(':surveyId'), requireSurveyViewPermission, async (req, res) => {
+      const { surveyId } = Requests.getParams(req)
 
-    express.get(ApiEndpoint.dataQuery.dataQueries(':surveyId'), requireSurveyViewPermission, async (req, res, next) => {
-      try {
-        const { surveyId } = Requests.getParams(req)
+      const list = await getDataQueryService().getAll({ surveyId })
 
-        const service = getDataQueryService()
-
-        const list = await service.getAll({ surveyId })
-
-        res.json({ list })
-      } catch (error) {
-        next(error)
-      }
+      res.json({ list })
     })
 
     express.get(
       ApiEndpoint.dataQuery.dataQuery(':surveyId', ':querySummaryUuid'),
       requireSurveyViewPermission,
-      async (req, res, next) => {
-        try {
-          const { surveyId, querySummaryUuid } = Requests.getParams(req)
+      async (req, res) => {
+        const { surveyId, querySummaryUuid } = Requests.getParams(req)
 
-          const service = getDataQueryService()
+        const dataQuerySummary = await getDataQueryService().getByUuid({ surveyId, uuid: querySummaryUuid })
 
-          const dataQuerySummary = await service.getByUuid({ surveyId, uuid: querySummaryUuid })
-
-          res.json(dataQuerySummary)
-        } catch (error) {
-          next(error)
-        }
+        res.json(dataQuerySummary)
       }
     )
   },

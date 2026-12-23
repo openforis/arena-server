@@ -1,26 +1,15 @@
 import { Response } from 'express'
 
-import {
-  ServiceRegistry,
-  ServiceType,
-  ArenaSurveyService,
-  ArenaUserGroup,
-  ArenaUserGroupProps,
-  ArenaUuid,
-} from '@openforis/arena-core'
+import { ArenaUserGroup, ArenaUserGroupProps, ArenaUuid } from '@openforis/arena-core'
 
 import { ServerError, ServerErrorCode } from '../../utils'
-import { UserGroupService, ServerServiceType } from '../../service'
 import { getRequestSurvey } from '../middleware/auth'
-
-export const getUserGroupService = (): UserGroupService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.userGroup) as UserGroupService
+import { getSurveyService, getUserGroupService } from '../services'
 
 export const getSurveyUuid = async (res: Response, surveyId: number): Promise<ArenaUuid> => {
   const requestSurvey = getRequestSurvey(res, surveyId)
   if (requestSurvey) return requestSurvey.uuid
-  const surveyService = ServiceRegistry.getInstance().getService(ServiceType.survey) as ArenaSurveyService
-  const survey = await surveyService.get({ surveyId })
+  const survey = await getSurveyService().get({ surveyId })
   return survey.uuid
 }
 

@@ -4,8 +4,8 @@ import type { ExpressInitializer } from '../../server/expressInitializer'
 import { Requests } from '../../utils'
 
 import { ApiEndpoint } from '../endpoint'
-import { getDataQueryService } from './common'
 import { ApiAuthMiddleware } from '../middleware'
+import { getDataQueryService } from '../services'
 
 const { requireSurveyViewPermission } = ApiAuthMiddleware
 
@@ -14,18 +14,12 @@ export const DataQueryDelete: ExpressInitializer = {
     express.delete(
       ApiEndpoint.dataQuery.dataQuery(':surveyId', ':queryUuid'),
       requireSurveyViewPermission,
-      async (req, res, next) => {
-        try {
-          const { surveyId, queryUuid } = Requests.getParams(req)
+      async (req, res) => {
+        const { surveyId, queryUuid } = Requests.getParams(req)
 
-          const service = getDataQueryService()
+        const querySummaryUpdated = await getDataQueryService().deleteItem({ surveyId, uuid: queryUuid })
 
-          const querySummaryUpdated = await service.deleteItem({ surveyId, uuid: queryUuid })
-
-          res.json(querySummaryUpdated)
-        } catch (error) {
-          next(error)
-        }
+        res.json(querySummaryUpdated)
       }
     )
   },
