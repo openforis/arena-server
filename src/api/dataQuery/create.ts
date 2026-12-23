@@ -4,8 +4,8 @@ import type { ExpressInitializer } from '../../server/expressInitializer'
 import { Requests } from '../../utils'
 
 import { ApiEndpoint } from '../endpoint'
-import { getDataQueryService } from './common'
 import { ApiAuthMiddleware } from '../middleware'
+import { getDataQueryService } from '../services'
 
 const { requireSurveyViewPermission } = ApiAuthMiddleware
 
@@ -14,19 +14,13 @@ export const DataQueryCreate: ExpressInitializer = {
     express.post(
       ApiEndpoint.dataQuery.dataQuery(':surveyId', ':queryUuid'),
       requireSurveyViewPermission,
-      async (req, res, next) => {
-        try {
-          const { surveyId } = Requests.getParams(req)
-          const querySummary = req.body
+      async (req, res) => {
+        const { surveyId } = Requests.getParams(req)
+        const querySummary = req.body
 
-          const service = getDataQueryService()
+        const querySummaryInserted = await getDataQueryService().insert({ surveyId, item: querySummary })
 
-          const querySummaryInserted = await service.insert({ surveyId, item: querySummary })
-
-          res.json(querySummaryInserted)
-        } catch (error) {
-          next(error)
-        }
+        res.json(querySummaryInserted)
       }
     )
   },

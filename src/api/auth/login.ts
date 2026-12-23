@@ -1,36 +1,25 @@
 import { Express, NextFunction, Request, Response } from 'express'
 import passport from 'passport'
 
-import {
-  Authorizer,
-  Objects,
-  ServiceRegistry,
-  ServiceType,
-  ArenaSurvey,
-  ArenaSurveyService,
-  ArenaUser,
-  ArenaUserAuthTokenService,
-  ArenaUserService,
-  UserStatus,
-  UUIDs,
-  ArenaUuid,
-} from '@openforis/arena-core'
+import { Authorizer, Objects, ArenaSurvey, ArenaUser, UserStatus, UUIDs, ArenaUuid } from '@openforis/arena-core'
 
 import { Logger } from '../../log'
 import { User2FADevice } from '../../model'
 import { ProcessEnv } from '../../processEnv'
 import { createLoginRateLimiters } from '../../server/middleware/loginRateLimit'
 import type { ExpressInitializer } from '../../server/expressInitializer'
-import {
-  ServerServiceType,
-  SurveyDataMigrationService,
-  SurveyServiceServer,
-  UserTempAuthTokenService,
-  User2FAService,
-} from '../../service'
+import { SurveyServiceServer } from '../../service'
 import { recordUserSignIn } from '../../service/userAccess'
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
+import {
+  getSurveyDataMigrationService,
+  getSurveyService,
+  getUser2FAService,
+  getUserAuthTokenService,
+  getUserService,
+  getUserTempAuthTokenService,
+} from '../services'
 import { extractRefreshTokenProps, setRefreshTokenCookie } from './authApiCommon'
 import { WebSocketEvent, WebSocketServer } from '../../webSocket'
 
@@ -45,24 +34,16 @@ export const deletePrefSurvey = (user: ArenaUser): ArenaUser => {
   return { ...user, prefs: { ...user.prefs, surveys: otherSurveys } }
 }
 
-const isSurveyDataMigrationPending = async (surveyId: number): Promise<boolean> => {
-  const service = ServiceRegistry.getInstance().getService(
-    ServerServiceType.surveyDataMigration
-  ) as SurveyDataMigrationService
-  return service.isPending({ surveyId })
-}
-
 // survey of the current survey pref, or null if not found or the user cannot view it
 const fetchCurrentSurvey = async (options: { user: ArenaUser; surveyId: number }): Promise<ArenaSurvey | null> => {
   const { user, surveyId } = options
-  const surveyService = ServiceRegistry.getInstance().getService(ServiceType.survey) as ArenaSurveyService
   try {
     // permissions depend only on the survey info (no node defs): the full survey is loaded only once, as draft for editors
     const surveyInfo = await SurveyServiceServer.get({ surveyId })
     // the current survey pref can point to any survey: a survey the user cannot view is handled as not found
     if (!Authorizer.canViewSurvey(user, surveyInfo)) return null
     const canEdit = Authorizer.canEditSurvey(user, surveyInfo)
-    return await surveyService.get({ surveyId, draft: canEdit, validate: canEdit })
+    return await getSurveyService().get({ surveyId, draft: canEdit, validate: canEdit })
   } catch (error: any) {
     logger.error(`error loading survey with id ${surveyId}: ${error.toString()}`)
     return null
@@ -77,7 +58,7 @@ const sendUserSurvey = async (options: { res: Response; user: ArenaUser; authTok
     return
   }
   // survey temporarily unavailable: keep the survey pref
-  if (await isSurveyDataMigrationPending(surveyId)) {
+  if (await getSurveyDataMigrationService().isPending({ surveyId })) {
     res.json({ user, authToken })
     return
   }
@@ -88,8 +69,7 @@ const sendUserSurvey = async (options: { res: Response; user: ArenaUser; authTok
   }
   // survey not found or not viewable by the user: remove the survey pref
   const userToUpdate = deletePrefSurvey(user)
-  const userService = ServiceRegistry.getInstance().getService(ServiceType.user) as ArenaUserService
-  const userUpdated = await userService.updateUserPrefs({ userToUpdate })
+  const userUpdated = await getUserService().updateUserPrefs({ userToUpdate })
   res.json({ user: userUpdated, authToken })
 }
 
@@ -118,11 +98,8 @@ export const createSessionTokens = async ({
   // external auth provider id; null: email and password
   authProvider?: string | null
 }): Promise<string> => {
-  const userAuthTokenService: ArenaUserAuthTokenService = ServiceRegistry.getInstance().getService(
-    ServiceType.userAuthToken
-  )
   const props = extractRefreshTokenProps({ req })
-  const { authToken, refreshToken } = await userAuthTokenService.createUserAuthTokens({ userUuid, props })
+  const { authToken, refreshToken } = await getUserAuthTokenService().createUserAuthTokens({ userUuid, props })
   void recordUserSignIn({ userUuid, authProvider, ...props })
   setRefreshTokenCookie({ res, refreshToken })
   return authToken.token
@@ -155,9 +132,6 @@ const authenticationSuccessful = ({
     }
   })
 
-const getUser2FAService = (): User2FAService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.user2FA) as User2FAService
-
 const handle2FARequired = async ({
   req,
   res,
@@ -182,8 +156,7 @@ const handle2FARequired = async ({
     return false
   }
   // Verify 2FA token against all enabled devices
-  const user2FAService = getUser2FAService()
-  const isValid = await user2FAService.verifyLogin({ userUuid, token: twoFactorToken, enabledDevices })
+  const isValid = await getUser2FAService().verifyLogin({ userUuid, token: twoFactorToken, enabledDevices })
   if (!isValid) {
     res.status(401).json({ message: 'Invalid 2FA code' })
     return false
@@ -203,8 +176,7 @@ export const AuthLogin: ExpressInitializer = {
           // Check if user has any enabled 2FA devices
           const userUuid = user.uuid
           try {
-            const user2FAService = getUser2FAService()
-            const enabledDevices = await user2FAService.getEnabledDevices({ userUuid })
+            const enabledDevices = await getUser2FAService().getEnabledDevices({ userUuid })
             if (enabledDevices.length > 0) {
               const twoFactorPassed = await handle2FARequired({ req, res, userUuid, enabledDevices })
               if (!twoFactorPassed) {
@@ -221,42 +193,33 @@ export const AuthLogin: ExpressInitializer = {
       })(req, res, next)
     })
     express.post(ApiEndpoint.auth.loginTemp(), async (req, res: Response, next) => {
-      try {
-        const { token } = Requests.getParams(req)
-        if (Objects.isEmpty(token) || !UUIDs.isUuid(token)) {
-          res.status(400).json({ message: 'Temporary auth token is missing or invalid' })
-          return
-        }
-        const serviceRegistry = ServiceRegistry.getInstance()
-        const userTempAuthTokenService: UserTempAuthTokenService = serviceRegistry.getService(
-          ServerServiceType.userTempAuthToken
-        )
-        const tempAuthTokenFound = await userTempAuthTokenService.revoke(token)
-        if (!tempAuthTokenFound) {
-          res.status(401).json({ message: 'Invalid or expired temporary auth token' })
-          return
-        }
-        const { userUuid } = tempAuthTokenFound
-        const userService = serviceRegistry.getService(ServiceType.user) as ArenaUserService
-        const user = await userService.get({ userUuid })
-        if (!user || user.status !== UserStatus.ACCEPTED) {
-          res.status(401).json({ message: 'User not found or not accepted for the provided temporary auth token' })
-          return
-        }
-
-        authenticationSuccessful({
-          req,
-          res,
-          next,
-          user,
-          onSuccess: () => {
-            // notify via WebSocket that temp login was successful
-            WebSocketServer.notifyUser(userUuid, WebSocketEvent.tempLoginSuccessful, { token, userUuid })
-          },
-        })
-      } catch (error) {
-        next(error)
+      const { token } = Requests.getParams(req)
+      if (Objects.isEmpty(token) || !UUIDs.isUuid(token)) {
+        res.status(400).json({ message: 'Temporary auth token is missing or invalid' })
+        return
       }
+      const tempAuthTokenFound = await getUserTempAuthTokenService().revoke(token)
+      if (!tempAuthTokenFound) {
+        res.status(401).json({ message: 'Invalid or expired temporary auth token' })
+        return
+      }
+      const { userUuid } = tempAuthTokenFound
+      const user = await getUserService().get({ userUuid })
+      if (!user || user.status !== UserStatus.ACCEPTED) {
+        res.status(401).json({ message: 'User not found or not accepted for the provided temporary auth token' })
+        return
+      }
+
+      authenticationSuccessful({
+        req,
+        res,
+        next,
+        user,
+        onSuccess: () => {
+          // notify via WebSocket that temp login was successful
+          WebSocketServer.notifyUser(userUuid, WebSocketEvent.tempLoginSuccessful, { token, userUuid })
+        },
+      })
     })
   },
 }

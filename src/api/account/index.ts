@@ -1,16 +1,13 @@
 import { Express, Request, Response } from 'express'
 
-import { ArenaUser, ServiceRegistry } from '@openforis/arena-core'
+import { ArenaUser } from '@openforis/arena-core'
 
 import type { ExpressInitializer } from '../../server/expressInitializer'
-import { UserAccessService, ServerServiceType } from '../../service'
 import { Requests } from '../../utils'
 import { ApiEndpoint } from '../endpoint'
+import { getUserAccessService } from '../services'
 
 const maxSignInsLimit = 100
-
-const getUserAccessService = (): UserAccessService =>
-  ServiceRegistry.getInstance().getService(ServerServiceType.userAccess) as UserAccessService
 
 const parseLimit = (value: unknown): number | undefined => {
   const limit = Number(value)

@@ -136,12 +136,13 @@ export class ClusterBus {
     try {
       const serializedEvent = JSON.stringify(event)
 
-      const envelope: Envelope =
+      // built from the event already serialized, instead of serializing it again
+      const payload =
         Buffer.byteLength(serializedEvent, 'utf8') <= NOTIFY_PAYLOAD_SAFE_THRESHOLD_BYTES
-          ? { inline: true, event }
-          : { inline: false, relayMessageId: await WsRelayMessageService.insert(event) }
+          ? `{"inline":true,"event":${serializedEvent}}`
+          : JSON.stringify({ inline: false, relayMessageId: await WsRelayMessageService.insert(event) })
 
-      await DB.query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify(envelope)])
+      await DB.query('SELECT pg_notify($1, $2)', [CHANNEL, payload])
     } catch (error) {
       ClusterBus.logger.error(`error publishing event: ${error}`)
     }

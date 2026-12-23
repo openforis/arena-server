@@ -1221,9 +1221,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@openforis/arena-core@npm:^3.4.0":
-  version: 3.4.0
-  resolution: "@openforis/arena-core@npm:3.4.0"
+"@openforis/arena-core@npm:^3.4.1":
+  version: 3.4.1
+  resolution: "@openforis/arena-core@npm:3.4.1"
   dependencies:
     "@jsep-plugin/regex": "npm:^1.1.0"
     "@turf/bearing": "npm:^7.5.1"
@@ -1239,7 +1239,7 @@ __metadata:
     n2words: "npm:^6.4.0"
     proj4: "npm:^2.23.0"
     uuid: "npm:^14.0.3"
-  checksum: 10c0/90ccc22032772aaeafef8243480bea1f3df68d89db0edc3feb7b9b81147e2acd43b42dfb45f69ff888bc5439f3283ebabf3a0751653ceafa9ef4ea7fbb7c52cc
+  checksum: 10c0/5f9a0a362b7df602a4932f8df47d469768022e0a26b75fec221f9a3d05b1e2c67801a99662926db549452ff46a59bf11ef543f9ce77dd379ed7eab9cd5b17a31
   languageName: node
   linkType: hard
 
@@ -1250,7 +1250,7 @@ __metadata:
     "@aws-sdk/client-s3": "npm:^3.1194.0"
     "@eslint/js": "npm:^10.0.1"
     "@godaddy/terminus": "npm:^4.12.1"
-    "@openforis/arena-core": "npm:^3.4.0"
+    "@openforis/arena-core": "npm:^3.4.1"
     "@types/compression": "npm:^1.8.1"
     "@types/cookie-parser": "npm:^1.4.10"
     "@types/express": "npm:^5.0.6"

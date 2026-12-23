@@ -1,38 +1,28 @@
 import { Express } from 'express'
 
-import { ServiceRegistry } from '@openforis/arena-core'
-
 import type { ExpressInitializer } from '../../server/expressInitializer'
-import { MessageService, ServerServiceType } from '../../service'
 
 import { ApiEndpoint } from '../endpoint'
 import { ApiAuthMiddleware } from '../middleware'
+import { getMessageService } from '../services'
 import { Requests } from '../../utils'
 
 const { requireAdminPermission } = ApiAuthMiddleware
 
-const getService = (): MessageService => ServiceRegistry.getInstance().getService(ServerServiceType.message)
-
 export const MessageUpdate: ExpressInitializer = {
   init: (express: Express): void => {
-    express.put(ApiEndpoint.message.message(':uuid'), requireAdminPermission, async (req, res, next) => {
-      try {
-        const { uuid } = Requests.getParams(req)
-        const message = req.body
+    express.put(ApiEndpoint.message.message(':uuid'), requireAdminPermission, async (req, res) => {
+      const { uuid } = Requests.getParams(req)
+      const message = req.body
 
-        if (!message || typeof message !== 'object' || Array.isArray(message)) {
-          res.status(400).json({ error: 'Invalid message payload' })
-          return
-        }
-
-        const service = getService()
-
-        const messageUpdated = await service.update(uuid, message)
-
-        res.json(messageUpdated)
-      } catch (error) {
-        next(error)
+      if (!message || typeof message !== 'object' || Array.isArray(message)) {
+        res.status(400).json({ error: 'Invalid message payload' })
+        return
       }
+
+      const messageUpdated = await getMessageService().update(uuid, message)
+
+      res.json(messageUpdated)
     })
   },
 }
