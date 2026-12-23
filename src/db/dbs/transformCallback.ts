@@ -3,6 +3,18 @@ import { Objects } from '@openforis/arena-core'
 // JSON columns whose keys must be preserved
 const columnsNotCamelized = ['validation', 'props', 'props_draft']
 
+const setDraftProps = (options: { result: any; row: any; draft: boolean; backup: boolean }): void => {
+  const { result, row, draft, backup } = options
+  const { props, props_draft: propsDraft } = row
+  if (backup) {
+    result.propsDraft = propsDraft
+  } else if (draft) {
+    result.props = { ...props, ...propsDraft }
+  } else if (props === undefined) {
+    result.props = {}
+  }
+}
+
 /**
  * Transforms a DB row into an object with camel case keys. The row is read only once and never copied or modified
  * (its JSON values can be): it runs on every row fetched, e.g. on thousands of node definitions in big surveys.
@@ -48,13 +60,7 @@ export const transformCallback = (options: {
     result.draft = !Objects.isEmpty(propsDraft)
   }
   if (Object.hasOwn(row, 'props_draft')) {
-    if (backup) {
-      result.propsDraft = propsDraft
-    } else if (draft) {
-      result.props = { ...props, ...propsDraft }
-    } else if (props === undefined) {
-      result.props = {}
-    }
+    setDraftProps({ result, row, draft, backup })
   }
   return result
 }

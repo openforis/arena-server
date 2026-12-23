@@ -158,6 +158,11 @@ const buildGrid = (layoutChildren: ArenaNodeDefEntityChildPosition[], childDefs:
   }
 
   const covered = new Set<number>()
+  const addCoveredCells = ({ item }: GridCell): void => {
+    for (let y = item.y; y < item.y + getRowSpan(item); y++) {
+      for (let x = item.x; x < item.x + getColSpan(item); x++) covered.add(cellIndex(x, y))
+    }
+  }
   const rows: Array<Array<GridCell | null>> = []
   for (let y = 0; y < rowCount; y++) {
     const row: Array<GridCell | null> = []
@@ -165,10 +170,7 @@ const buildGrid = (layoutChildren: ArenaNodeDefEntityChildPosition[], childDefs:
       if (covered.has(cellIndex(x, y))) continue
       const cell = cells.get(cellIndex(x, y)) ?? null
       row.push(cell)
-      if (!cell) continue
-      for (let dy = 0; dy < getRowSpan(cell.item); dy++) {
-        for (let dx = 0; dx < getColSpan(cell.item); dx++) covered.add(cellIndex(x + dx, y + dy))
-      }
+      if (cell) addCoveredCells(cell)
     }
     rows.push(row)
   }
