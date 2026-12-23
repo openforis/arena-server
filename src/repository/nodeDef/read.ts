@@ -14,14 +14,9 @@ const advancedPropKeysDraftToTrack = [
   'validations',
 ] as const satisfies ReadonlyArray<keyof ArenaNodeDefPropsAdvanced>
 
-const rowPropertyByAdvancedPropKeys: Record<(typeof advancedPropKeysDraftToTrack)[number], string> =
-  advancedPropKeysDraftToTrack.reduce(
-    (acc, advancedPropKey) => {
-      acc[advancedPropKey] = Strings.camelCase(`draftAdvanced_${advancedPropKey}`)
-      return acc
-    },
-    {} as Record<(typeof advancedPropKeysDraftToTrack)[number], string>
-  )
+const draftAdvancedFlagByPropKey = Object.fromEntries(
+  advancedPropKeysDraftToTrack.map((propKey) => [propKey, Strings.camelCase(`draftAdvanced_${propKey}`)])
+)
 
 export type NodeDefRowTransformOptions = {
   draft?: boolean
@@ -29,50 +24,36 @@ export type NodeDefRowTransformOptions = {
   backup?: boolean
 }
 
-// merges draft advanced props (props_advanced_draft) into props_advanced and tracks which keys changed
-const mergeDraftAdvancedProps = (rowUpdated: any, { draft, backup }: NodeDefRowTransformOptions): void => {
-  if (Objects.isEmpty(rowUpdated.props_advanced_draft)) return
-
-  rowUpdated[Strings.camelCase('draftAdvanced')] = true
-
-  // set updated props flags
-  for (const advancedPropKey of advancedPropKeysDraftToTrack) {
-    if (rowUpdated.props_advanced_draft[advancedPropKey]) {
-      rowUpdated[rowPropertyByAdvancedPropKeys[advancedPropKey]] = true
-    }
-  }
-
-  if (draft && !backup) {
-    // merge props_advanced and props_advanced_draft into props_advanced
-    rowUpdated.props_advanced = {
-      ...rowUpdated.props_advanced,
-      ...rowUpdated.props_advanced_draft,
-    }
-    delete rowUpdated.props_advanced_draft
-  }
-}
-
-const applyAdvancedProps = (rowUpdated: any, { draft, backup }: NodeDefRowTransformOptions): void => {
-  mergeDraftAdvancedProps(rowUpdated, { draft, backup })
-
-  if ((!backup && !draft) || Objects.isEmpty(rowUpdated.props_advanced_draft)) {
-    // ignore props_advanced_draft
-    delete rowUpdated.props_advanced_draft
-  }
-}
+const advancedColumns = ['props_advanced', 'props_advanced_draft']
+const advancedDraftColumns = ['props_advanced_draft']
 
 export const rowTransformCallback =
   ({ draft, advanced = false, backup = false }: NodeDefRowTransformOptions) =>
   (row: any): any => {
-    const rowUpdated = { ...row }
+    const transformOptions = { draft, assocPublishedDraft: true, backup }
 
-    if (advanced || backup) {
-      applyAdvancedProps(rowUpdated, { draft, backup })
-    } else {
-      delete rowUpdated.props_advanced
-      delete rowUpdated.props_advanced_draft
+    if (!advanced && !backup) {
+      return DBs.transformCallback({ ...transformOptions, row, omit: advancedColumns })
     }
-    return DBs.transformCallback({ row: rowUpdated, draft, assocPublishedDraft: true, backup })
+    const { props_advanced: propsAdvanced, props_advanced_draft: propsAdvancedDraft } = row
+    if (Objects.isEmpty(propsAdvancedDraft)) {
+      return DBs.transformCallback({ ...transformOptions, row, omit: advancedDraftColumns })
+    }
+    const mergeDraft = draft && !backup
+    const nodeDef = DBs.transformCallback({
+      ...transformOptions,
+      row: mergeDraft ? { ...row, props_advanced: { ...propsAdvanced, ...propsAdvancedDraft } } : row,
+      // the draft advanced props are kept separate only in the backup
+      omit: backup ? undefined : advancedDraftColumns,
+    })
+    // track the advanced props changed in the draft
+    nodeDef.draftAdvanced = true
+    for (const advancedPropKey of advancedPropKeysDraftToTrack) {
+      if (propsAdvancedDraft[advancedPropKey]) {
+        nodeDef[draftAdvancedFlagByPropKey[advancedPropKey]] = true
+      }
+    }
+    return nodeDef
   }
 
 export type NodeDefinitionFetchParams = NodeDefRowTransformOptions & {
