@@ -60,7 +60,10 @@ const TABLE_CELL_PAD = 4
 const TABLE_ROW_HEIGHT = 20
 const GRID_CELL_PAD = 8 // right-side gap between grid columns
 
-type CellOpts = { x: number; width: number }
+/** Horizontal area where an element is rendered: the page content width, or a grid cell. */
+type RenderArea = { x: number; width: number; inCell: boolean }
+
+const pageAreaOf = (doc: PDFKit.PDFDocument): RenderArea => ({ x: MARGIN, width: contentWidthOf(doc), inCell: false })
 
 const getContentBottom = (doc: PDFKit.PDFDocument): number => doc.page.height - doc.page.margins.bottom
 
@@ -95,14 +98,16 @@ const estimateElementHeight = (el: PdfElement): number => {
   }
 }
 
-const renderTitle = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 'title' }>, cell?: CellOpts): void => {
-  const x = cell?.x ?? MARGIN
-  const width = cell?.width ?? contentWidthOf(doc)
+const renderTitle = (
+  doc: PDFKit.PDFDocument,
+  el: Extract<PdfElement, { kind: 'title' }>,
+  { x, width, inCell }: RenderArea
+): void => {
   doc
     .fillColor(COLOR_TITLE)
     .font(FONT_BOLD)
     .fontSize(24)
-    .text(el.text, x, doc.y, { align: cell ? 'left' : 'center', width })
+    .text(el.text, x, doc.y, { align: inCell ? 'left' : 'center', width })
     .fillColor(COLOR_DEFAULT)
     .moveDown(el.hasSubtitle ? 0.2 : 0.5)
 }
@@ -110,15 +115,13 @@ const renderTitle = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 't
 const renderSubtitle = (
   doc: PDFKit.PDFDocument,
   el: Extract<PdfElement, { kind: 'subtitle' }>,
-  cell?: CellOpts
+  { x, width, inCell }: RenderArea
 ): void => {
-  const x = cell?.x ?? MARGIN
-  const width = cell?.width ?? contentWidthOf(doc)
   doc
     .fillColor(COLOR_SUBTITLE)
     .font(FONT_BOLD)
     .fontSize(14)
-    .text(el.text, x, doc.y, { align: cell ? 'left' : 'center', width })
+    .text(el.text, x, doc.y, { align: inCell ? 'left' : 'center', width })
     .fillColor(COLOR_DEFAULT)
     .moveDown(1)
 }
@@ -126,23 +129,19 @@ const renderSubtitle = (
 const renderHeading = (
   doc: PDFKit.PDFDocument,
   el: Extract<PdfElement, { kind: 'heading' }>,
-  cell?: CellOpts
+  { x, width, inCell }: RenderArea
 ): void => {
-  if (el.pageBreak && !cell) addPageSameSize(doc)
+  if (el.pageBreak && !inCell) addPageSameSize(doc)
   const size = HEADING_SIZES[Math.min(el.level + 1, 6)] ?? 10
-  const x = cell?.x ?? MARGIN
-  const width = cell?.width ?? contentWidthOf(doc)
   doc.font(FONT_BOLD).fontSize(size).text(el.text, x, doc.y, { width }).moveDown(0.2)
 }
 
 const renderFieldRow = (
   doc: PDFKit.PDFDocument,
   el: Extract<PdfElement, { kind: 'fieldRow' }>,
-  cell?: CellOpts
+  { x, width }: RenderArea
 ): void => {
   const value = el.value ?? el.placeholder ?? EMPTY_FIELD
-  const x = cell?.x ?? MARGIN
-  const width = cell?.width ?? contentWidthOf(doc)
   doc.font(FONT_BOLD).fontSize(10).text(`${el.label}: `, x, doc.y, { continued: true, width })
   doc.font(FONT_NORMAL).text(value)
   doc.moveDown(0.2)
@@ -151,10 +150,8 @@ const renderFieldRow = (
 const renderCheckboxRow = (
   doc: PDFKit.PDFDocument,
   el: Extract<PdfElement, { kind: 'checkboxRow' }>,
-  cell?: CellOpts
+  { x, width }: RenderArea
 ): void => {
-  const x = cell?.x ?? MARGIN
-  const width = cell?.width ?? contentWidthOf(doc)
   const optionParts = el.options.map((opt) => `${opt.checked ? '[x]' : '[ ]'} ${opt.text}`)
   doc.font(FONT_BOLD).fontSize(10).text(`${el.label}: `, x, doc.y, { continued: true, width })
   doc.font(FONT_NORMAL).text(optionParts.join('   '))
@@ -164,10 +161,8 @@ const renderCheckboxRow = (
 const renderCompositeBlock = (
   doc: PDFKit.PDFDocument,
   el: Extract<PdfElement, { kind: 'compositeBlock' }>,
-  cell?: CellOpts
+  { x, width }: RenderArea
 ): void => {
-  const x = cell?.x ?? MARGIN
-  const width = cell?.width ?? contentWidthOf(doc)
   doc.font(FONT_BOLD).fontSize(10).text(`${el.label}:`, x, doc.y, { width })
   for (const subField of el.subFields) {
     const val = subField.value ?? subField.placeholder ?? EMPTY_FIELD
@@ -177,9 +172,11 @@ const renderCompositeBlock = (
   doc.moveDown(0.2)
 }
 
-const renderImage = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 'image' }>, cell?: CellOpts): void => {
-  const x = cell?.x ?? MARGIN
-  const width = cell?.width ?? contentWidthOf(doc)
+const renderImage = (
+  doc: PDFKit.PDFDocument,
+  el: Extract<PdfElement, { kind: 'image' }>,
+  { x, width }: RenderArea
+): void => {
   try {
     const imgWidth = Math.min(el.width, width)
     const ratio = el.width > 0 ? imgWidth / el.width : 1
@@ -225,14 +222,17 @@ const drawTableRow = (
   })
 }
 
-const renderTable = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 'table' }>, cell?: CellOpts): void => {
+const renderTable = (
+  doc: PDFKit.PDFDocument,
+  el: Extract<PdfElement, { kind: 'table' }>,
+  { x, width }: RenderArea
+): void => {
   if (el.headers.length === 0) return
-  const x0 = cell?.x ?? MARGIN
-  const colWidth = (cell?.width ?? contentWidthOf(doc)) / el.headers.length
+  const colWidth = width / el.headers.length
 
   let y = doc.y
   const drawHeaderRow = (): void => {
-    drawTableRow(doc, el.headers, y, true, colWidth, x0)
+    drawTableRow(doc, el.headers, y, true, colWidth, x)
     y += TABLE_ROW_HEIGHT
   }
   // the header must be followed by at least one row on the same page
@@ -249,25 +249,20 @@ const renderTable = (doc: PDFKit.PDFDocument, el: Extract<PdfElement, { kind: 't
       y = getContentTop(doc)
       drawHeaderRow()
     }
-    drawTableRow(doc, row, y, false, colWidth, x0)
+    drawTableRow(doc, row, y, false, colWidth, x)
     y += TABLE_ROW_HEIGHT
   }
   doc.y = y
   doc.moveDown(0.5)
 }
 
-// Forward declaration — renderGridRow and serializeElement are mutually recursive.
-// eslint-disable-next-line prefer-const
-let serializeElement: (doc: PDFKit.PDFDocument, el: PdfElement, cell?: CellOpts) => void
-
 const renderGridRow = (
   doc: PDFKit.PDFDocument,
   el: Extract<PdfElement, { kind: 'gridRow' }>,
-  parentCell?: CellOpts
+  { x, width }: RenderArea
 ): void => {
   const { cells, columnCount } = el
-  const x0 = parentCell?.x ?? MARGIN
-  const baseColWidth = (parentCell?.width ?? contentWidthOf(doc)) / columnCount
+  const baseColWidth = width / columnCount
   const estimatedRowHeight = estimateGridRowHeight(el)
 
   // If the row cannot fit on the current page, start it on a fresh page so cells stay
@@ -281,11 +276,11 @@ const renderGridRow = (
   let pageBreakOccurred = false
 
   for (const cell of cells) {
-    const colX = x0 + baseColWidth * cell.columnIndex
+    const colX = x + baseColWidth * cell.columnIndex
     const cellContentWidth = Math.max(40, baseColWidth * cell.colSpan - GRID_CELL_PAD)
     doc.y = pageBreakOccurred ? maxEndY : rowStartY
     for (const elem of cell.content) {
-      serializeElement(doc, elem, { x: colX, width: cellContentWidth })
+      serializeElement(doc, elem, { x: colX, width: cellContentWidth, inCell: true })
     }
     if (!pageBreakOccurred && doc.y < rowStartY) {
       pageBreakOccurred = true
@@ -300,26 +295,26 @@ const renderGridRow = (
   doc.moveDown(0.2)
 }
 
-serializeElement = (doc: PDFKit.PDFDocument, el: PdfElement, cell?: CellOpts): void => {
+const serializeElement = (doc: PDFKit.PDFDocument, el: PdfElement, area: RenderArea = pageAreaOf(doc)): void => {
   switch (el.kind) {
     case 'title':
-      return renderTitle(doc, el, cell)
+      return renderTitle(doc, el, area)
     case 'subtitle':
-      return renderSubtitle(doc, el, cell)
+      return renderSubtitle(doc, el, area)
     case 'heading':
-      return renderHeading(doc, el, cell)
+      return renderHeading(doc, el, area)
     case 'fieldRow':
-      return renderFieldRow(doc, el, cell)
+      return renderFieldRow(doc, el, area)
     case 'checkboxRow':
-      return renderCheckboxRow(doc, el, cell)
+      return renderCheckboxRow(doc, el, area)
     case 'compositeBlock':
-      return renderCompositeBlock(doc, el, cell)
+      return renderCompositeBlock(doc, el, area)
     case 'image':
-      return renderImage(doc, el, cell)
+      return renderImage(doc, el, area)
     case 'table':
-      return renderTable(doc, el, cell)
+      return renderTable(doc, el, area)
     case 'gridRow':
-      return renderGridRow(doc, el, cell)
+      return renderGridRow(doc, el, area)
     case 'spacer':
       doc.moveDown(0.5)
   }

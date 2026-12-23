@@ -9,15 +9,10 @@ import type {
 import { NodeDefs, Records, Surveys } from '@openforis/arena-core'
 
 import { createConcurrencyLimiter } from '../../../utils/promises'
-import { formatNodeValue, getChildDefsSorted, getIsTableLayout, label } from './common'
+import { formatNodeValue, getChildDefsSorted, getIsTableLayout, label, memoize } from './common'
 import { DEFAULT_PRINT_ORIENTATION, resolvePrintOrientation } from './printOrientation'
-import type { GridRow, SurveyDocRenderer } from './SurveyDocRenderer'
-import type { PrintOrientation, RenderContext, SurveyDocOptions, SurveyDocSection } from './types'
-
-// spread arguments are limited in number: a large array would throw a RangeError
-const pushAll = <T>(target: T[], items: T[]): void => {
-  for (const item of items) target.push(item)
-}
+import type { GridCellContent, SurveyDocRenderer } from './SurveyDocRenderer'
+import type { PrintOrientation, RenderContext, RenderLimits, SurveyDocOptions, SurveyDocSection } from './types'
 
 // a promise awaited later: its rejection must not be reported as unhandled if an earlier await throws
 const startEarly = <R>(promise: Promise<R>): Promise<R> => {
@@ -34,8 +29,9 @@ const limitFileProvider = (fileProvider: RenderContext['fileProvider']): RenderC
   return (fileUuid: ArenaUuid) => limit(() => fileProvider(fileUuid))
 }
 
-// ─── Section Builder ───────────────────────────────────────────────────────────
+// ─── Output ───────────────────────────────────────────────────────────────────
 
+/** Collects the rendered elements, split in sections by print orientation. */
 class SectionBuilder<T> {
   private readonly sections: SurveyDocSection<T>[] = []
   private current: SurveyDocSection<T>
@@ -44,23 +40,24 @@ class SectionBuilder<T> {
     this.current = { orientation: initial, elements: [] }
   }
 
-  push(els: T[]): void {
-    pushAll(this.current.elements, els)
+  push(elements: T[]): void {
+    // not spread: a large array would exceed the maximum number of arguments
+    for (const element of elements) this.current.elements.push(element)
   }
 
   get orientation(): PrintOrientation {
     return this.current.orientation
   }
 
+  /** Elements of the section being written. */
+  get elements(): T[] {
+    return this.current.elements
+  }
+
   ensureOrientation(next: PrintOrientation): void {
     if (next === this.current.orientation) return
     if (this.current.elements.length > 0) this.sections.push(this.current)
     this.current = { orientation: next, elements: [] }
-  }
-
-  /** A section break already starts a page, so a leading element must not break again. */
-  isCurrentSectionEmpty(): boolean {
-    return this.current.elements.length === 0
   }
 
   finish(): SurveyDocSection<T>[] {
@@ -75,38 +72,17 @@ interface OwnPageEntity {
   depth: number
 }
 
-interface WalkOptions<T> {
-  includeOwnPageEntities?: boolean
-  sectionBuilder?: SectionBuilder<T>
-  documentDefault?: PrintOrientation
-  /** Orientation of the section being written, when there is no section builder (grid cells, current page export). */
-  orientation?: PrintOrientation
+/** State of a walk: every function writes the elements it renders to `output`, in document order. */
+interface Walk<T> {
+  readonly renderer: SurveyDocRenderer<T>
+  readonly context: RenderContext
+  readonly documentDefault: PrintOrientation
+  /** When false, the entities with their own page are skipped. */
+  readonly includeOwnPageEntities: boolean
+  /** Written sequentially; grid cells have their own one, so that they can be rendered in parallel. */
+  readonly output: SectionBuilder<T>
   /** Set inside grid cells: collects the own page entities found there, rendered after the outermost grid table. */
-  gridCellOwnPageEntities?: OwnPageEntity[]
-}
-
-const appendElements = <T>(target: T[], elements: T[], walkOptions?: WalkOptions<T>): void => {
-  if (elements.length === 0) return
-  if (walkOptions?.sectionBuilder) {
-    walkOptions.sectionBuilder.push(elements)
-  } else {
-    pushAll(target, elements)
-  }
-}
-
-const getSectionOrientation = <T>(walkOptions?: WalkOptions<T>): PrintOrientation =>
-  walkOptions?.sectionBuilder?.orientation ??
-  walkOptions?.orientation ??
-  walkOptions?.documentDefault ??
-  DEFAULT_PRINT_ORIENTATION
-
-/** Grid cells must accumulate content locally; only the finished table joins sectionBuilder. */
-const buildGridCellWalkOptions = <T>(
-  gridCellOwnPageEntities: OwnPageEntity[],
-  walkOptions?: WalkOptions<T>
-): WalkOptions<T> => {
-  const { sectionBuilder: _sectionBuilder, ...rest } = walkOptions ?? {}
-  return { ...rest, orientation: getSectionOrientation(walkOptions), gridCellOwnPageEntities }
+  readonly gridCellOwnPageEntities?: OwnPageEntity[]
 }
 
 // ─── Relevance / Visibility Helper ───────────────────────────────────────────
@@ -124,381 +100,270 @@ const isChildEntityOnOwnPage = (
   return Boolean(childPageUuid && childPageUuid !== parentPageUuid)
 }
 
-// ─── Grid Helpers (shared with docx) ────────────────────────────────────────
-
-type GridCell = { item: ArenaNodeDefEntityChildPosition; nodeDef: ArenaAnyNodeDef | undefined }
-
-const buildGrid = (
-  layoutChildren: ArenaNodeDefEntityChildPosition[],
-  childDefByUuid: Record<ArenaUuid, ArenaAnyNodeDef>,
-  maxX: number,
-  maxY: number
-): Array<Array<GridCell | null>> => {
-  const grid: Array<Array<GridCell | null>> = Array.from({ length: maxY }, () => new Array(maxX).fill(null))
-  for (const item of layoutChildren) {
-    const nodeDef = childDefByUuid[item.i]
-    if (!nodeDef) continue
-    grid[item.y][item.x] = { item, nodeDef }
-  }
-  return grid
+const getFirstChildNode = (
+  context: RenderContext,
+  parentEntityNode: ArenaRecordNode | undefined,
+  childDef: ArenaAnyNodeDef
+): ArenaRecordNode | undefined => {
+  const { record } = context
+  return record && parentEntityNode ? Records.getChildren(parentEntityNode, childDef.uuid)(record)[0] : undefined
 }
 
-const markSpannedCells = (skip: boolean[][], x: number, y: number, w: number, h: number): void => {
-  for (let dy = 0; dy < h; dy++) {
-    for (let dx = 0; dx < w; dx++) {
-      if (dy !== 0 || dx !== 0) skip[y + dy][x + dx] = true
-    }
-  }
+// ─── Attributes ──────────────────────────────────────────────────────────────
+
+/** Renders an attribute without writing it to the output, so that more attributes can be rendered in parallel. */
+const renderAttribute = async <T>(
+  walk: Walk<T>,
+  nodeDef: ArenaAnyNodeDef,
+  depth: number,
+  parentEntityNode?: ArenaRecordNode,
+  limits?: RenderLimits
+): Promise<T[]> => {
+  if (NodeDefs.isHidden(nodeDef)) return []
+  const { renderer, context } = walk
+  const { record } = context
+  const node = getFirstChildNode(context, parentEntityNode, nodeDef)
+  if (record && node && !isNodeRelevantAndVisible(record, node)) return []
+  return renderer.renderAttribute({ nodeDef, context, depth, node, limits })
 }
 
 // ─── Grid Walker ─────────────────────────────────────────────────────────────
 
-const computeGridDimensions = (layoutChildren: ArenaNodeDefEntityChildPosition[]): { maxX: number; maxY: number } => {
-  let maxX = 0
-  let maxY = 0
-  for (const item of layoutChildren) {
-    maxX = Math.max(maxX, item.x + (item.w ?? 1))
-    maxY = Math.max(maxY, item.y + (item.h ?? 1))
-  }
-  return { maxX, maxY }
-}
-
-const renderGridCellContent = async <T>(params: {
-  renderer: SurveyDocRenderer<T>
-  entityDef: ArenaNodeDefEntity
-  nodeDef: ArenaAnyNodeDef
+interface GridCell {
   item: ArenaNodeDefEntityChildPosition
-  context: RenderContext
-  depth: number
-  parentEntityNode: ArenaRecordNode | undefined
-  maxX: number
-  walkOptions?: WalkOptions<T>
-}): Promise<T[]> => {
-  const { renderer, entityDef, nodeDef, item, context, depth, parentEntityNode, maxX, walkOptions } = params
-  if (NodeDefs.isEntity(nodeDef)) {
-    // rendered after the grid table by walkEntityChildren
-    if (isChildEntityOnOwnPage(context.cycle, entityDef, nodeDef as ArenaNodeDefEntity)) return []
-    return walkEntityDef(
-      renderer,
-      nodeDef as ArenaNodeDefEntity,
-      context,
-      depth + 1,
-      parentEntityNode,
-      undefined,
-      walkOptions
-    )
-  }
-  if (NodeDefs.isHidden(nodeDef)) return []
-  const { record } = context
-  const limits = renderer.getGridCellLimits?.(maxX, item.w ?? 1, getSectionOrientation(walkOptions))
-  const childNode =
-    record && parentEntityNode ? Records.getChildren(parentEntityNode, nodeDef.uuid)(record)[0] : undefined
-  if (record && childNode && !isNodeRelevantAndVisible(record, childNode)) return []
-  return renderer.renderAttribute({ nodeDef, context, depth, node: childNode, limits })
+  nodeDef: ArenaAnyNodeDef
 }
 
-const walkEntityChildrenGrid = async <T>(
-  renderer: SurveyDocRenderer<T>,
-  entityDef: ArenaNodeDefEntity,
-  context: RenderContext,
-  depth: number,
-  gridCellOwnPageEntities: OwnPageEntity[],
-  parentEntityNode?: ArenaRecordNode,
-  walkOptions?: WalkOptions<T>
-): Promise<T[]> => {
-  const { cycle } = context
-  const layoutChildren = NodeDefs.getLayoutChildren(cycle)(entityDef) as ArenaNodeDefEntityChildPosition[]
+interface Grid {
+  rows: Array<Array<GridCell | null>>
+  columnCount: number
+}
 
-  const childDefByUuid = Object.fromEntries(getChildDefsSorted(context, entityDef).map((def) => [def.uuid, def]))
+const getColSpan = (item: ArenaNodeDefEntityChildPosition): number => item.w ?? 1
+const getRowSpan = (item: ArenaNodeDefEntityChildPosition): number => item.h ?? 1
 
-  const { maxX, maxY } = computeGridDimensions(layoutChildren)
-  const grid = buildGrid(layoutChildren, childDefByUuid, maxX, maxY)
-  const skip: boolean[][] = Array.from({ length: maxY }, () => new Array(maxX).fill(false))
+/**
+ * Returns the cells of a grid by row: null when empty. The cells covered by the span of another one are left out.
+ */
+const buildGrid = (layoutChildren: ArenaNodeDefEntityChildPosition[], childDefs: ArenaAnyNodeDef[]): Grid => {
+  const columnCount = layoutChildren.reduce((max, item) => Math.max(max, item.x + getColSpan(item)), 0)
+  const rowCount = layoutChildren.reduce((max, item) => Math.max(max, item.y + getRowSpan(item)), 0)
+  const cellIndex = (x: number, y: number): number => y * columnCount + x
 
-  type PendingCell = { promise: Promise<T[]>; colSpan?: number; rowSpan?: number }
-
-  // grid cells are rendered without the section builder, so all of them can be rendered in parallel
-  const gridCellWalkOptions = buildGridCellWalkOptions(gridCellOwnPageEntities, walkOptions)
-  const pendingRows: PendingCell[][] = []
-  for (let y = 0; y < maxY; y++) {
-    const pending: PendingCell[] = []
-    for (let x = 0; x < maxX; x++) {
-      if (skip[y][x]) continue
-      const cell = grid[y][x]
-      if (!cell?.nodeDef) {
-        pending.push({ promise: Promise.resolve([]) })
-        continue
-      }
-      const { item, nodeDef } = cell
-      const w = item.w ?? 1
-      const h = item.h ?? 1
-      markSpannedCells(skip, x, y, w, h)
-      pending.push({
-        promise: renderGridCellContent({
-          renderer,
-          entityDef,
-          nodeDef,
-          item,
-          context,
-          depth,
-          parentEntityNode,
-          maxX,
-          walkOptions: gridCellWalkOptions,
-        }),
-        colSpan: w > 1 ? w : undefined,
-        rowSpan: h > 1 ? h : undefined,
-      })
-    }
-    pendingRows.push(pending)
+  const childDefByUuid = new Map(childDefs.map((childDef) => [childDef.uuid, childDef]))
+  const cells = new Map<number, GridCell>()
+  for (const item of layoutChildren) {
+    const nodeDef = childDefByUuid.get(item.i)
+    if (nodeDef) cells.set(cellIndex(item.x, item.y), { item, nodeDef })
   }
-  const gridRows: Array<GridRow<T>> = await Promise.all(
-    pendingRows.map(async (pending) => {
-      const contents = await Promise.all(pending.map((p) => p.promise))
-      return contents.map((content, i) => ({ content, colSpan: pending[i].colSpan, rowSpan: pending[i].rowSpan }))
-    })
-  )
 
-  return renderer.renderGridTable(gridRows, maxX)
+  const covered = new Set<number>()
+  const rows: Array<Array<GridCell | null>> = []
+  for (let y = 0; y < rowCount; y++) {
+    const row: Array<GridCell | null> = []
+    for (let x = 0; x < columnCount; x++) {
+      if (covered.has(cellIndex(x, y))) continue
+      const cell = cells.get(cellIndex(x, y)) ?? null
+      row.push(cell)
+      if (!cell) continue
+      for (let dy = 0; dy < getRowSpan(cell.item); dy++) {
+        for (let dx = 0; dx < getColSpan(cell.item); dx++) covered.add(cellIndex(x + dx, y + dy))
+      }
+    }
+    rows.push(row)
+  }
+  return { rows, columnCount }
+}
+
+const renderGridCell = async <T>(
+  walk: Walk<T>,
+  entityDef: ArenaNodeDefEntity,
+  { item, nodeDef }: GridCell,
+  columnCount: number,
+  depth: number,
+  parentEntityNode: ArenaRecordNode | undefined,
+  ownPageEntities: OwnPageEntity[]
+): Promise<T[]> => {
+  const { renderer, context, output } = walk
+  if (!NodeDefs.isEntity(nodeDef)) {
+    const limits = renderer.getGridCellLimits?.(columnCount, getColSpan(item), output.orientation)
+    return renderAttribute(walk, nodeDef, depth, parentEntityNode, limits)
+  }
+  const childEntityDef = nodeDef as ArenaNodeDefEntity
+  // rendered after the grid table by walkEntityChildren
+  if (isChildEntityOnOwnPage(context.cycle, entityDef, childEntityDef)) return []
+
+  const cellOutput = new SectionBuilder<T>(output.orientation)
+  const cellWalk: Walk<T> = { ...walk, output: cellOutput, gridCellOwnPageEntities: ownPageEntities }
+  await walkEntityDef(cellWalk, childEntityDef, depth + 1, parentEntityNode)
+  return cellOutput.elements
+}
+
+/** Writes the grid table of an entity; returns the own page entities found in its cells. */
+const walkEntityChildrenGrid = async <T>(
+  walk: Walk<T>,
+  entityDef: ArenaNodeDefEntity,
+  layoutChildren: ArenaNodeDefEntityChildPosition[],
+  depth: number,
+  parentEntityNode?: ArenaRecordNode
+): Promise<OwnPageEntity[]> => {
+  const { renderer, context, output } = walk
+  // the same for all the instances of the entity
+  const { rows, columnCount } = memoize(context, `grid:${entityDef.uuid}`, () =>
+    buildGrid(layoutChildren, getChildDefsSorted(context, entityDef))
+  )
+  // by cell: the cells are rendered in parallel, but the order of their own page entities must not depend on it
+  const ownPageEntitiesByCell: OwnPageEntity[][] = []
+
+  const renderCell = async (cell: GridCell | null): Promise<GridCellContent<T>> => {
+    if (!cell) return { content: [] }
+    const ownPageEntities: OwnPageEntity[] = []
+    ownPageEntitiesByCell.push(ownPageEntities)
+    const content = await renderGridCell(walk, entityDef, cell, columnCount, depth, parentEntityNode, ownPageEntities)
+    const colSpan = getColSpan(cell.item)
+    const rowSpan = getRowSpan(cell.item)
+    return { content, colSpan: colSpan > 1 ? colSpan : undefined, rowSpan: rowSpan > 1 ? rowSpan : undefined }
+  }
+  const gridRows = await Promise.all(rows.map((row) => Promise.all(row.map(renderCell))))
+
+  output.push(renderer.renderGridTable(gridRows, columnCount))
+  return ownPageEntitiesByCell.flat()
 }
 
 // ─── Default (flat) Walker ────────────────────────────────────────────────────
 
 const walkEntityChildrenDefault = async <T>(
-  renderer: SurveyDocRenderer<T>,
-  entityDef: ArenaAnyNodeDef,
-  context: RenderContext,
+  walk: Walk<T>,
+  entityDef: ArenaNodeDefEntity,
   depth: number,
-  parentEntityNode?: ArenaRecordNode,
-  walkOptions?: WalkOptions<T>
-): Promise<T[]> => {
-  const parentEntity = entityDef as ArenaNodeDefEntity
-  const children = getChildDefsSorted(context, entityDef)
-  const walkChild = (child: ArenaAnyNodeDef) =>
-    walkDefaultChild(renderer, parentEntity, child, context, depth, parentEntityNode, walkOptions)
-  // attributes don't use the section builder: they are all rendered at once (e.g. fetching their images)
-  const attributeElementsByUuid = new Map(
-    children.filter((child) => !NodeDefs.isEntity(child)).map((child) => [child.uuid, startEarly(walkChild(child))])
-  )
-  const result: T[] = []
-  for (const child of children) {
-    // sequential: entities can push elements to the shared section builder, so their order must be preserved
-    const childElements = await (attributeElementsByUuid.get(child.uuid) ?? walkChild(child)) // NOSONAR
-    appendElements(result, childElements, walkOptions)
+  parentEntityNode?: ArenaRecordNode
+): Promise<void> => {
+  const { context, output } = walk
+  // attributes are all rendered at once (e.g. fetching their images), then written in order
+  const children = getChildDefsSorted(context, entityDef).map((childDef) => ({
+    childDef,
+    attributeElements: NodeDefs.isEntity(childDef)
+      ? undefined
+      : startEarly(renderAttribute(walk, childDef, depth, parentEntityNode)),
+  }))
+  for (const { childDef, attributeElements } of children) {
+    // sequential: the children write to the same output, so their order must be preserved
+    if (attributeElements) {
+      output.push(await attributeElements) // NOSONAR
+    } else if (!isChildEntityOnOwnPage(context.cycle, entityDef, childDef as ArenaNodeDefEntity)) {
+      await walkEntityDef(walk, childDef as ArenaNodeDefEntity, depth + 1, parentEntityNode) // NOSONAR
+    }
   }
-  return result
-}
-
-const walkDefaultChild = async <T>(
-  renderer: SurveyDocRenderer<T>,
-  parentEntity: ArenaNodeDefEntity,
-  child: ArenaAnyNodeDef,
-  context: RenderContext,
-  depth: number,
-  parentEntityNode?: ArenaRecordNode,
-  walkOptions?: WalkOptions<T>
-): Promise<T[]> => {
-  const { cycle, record } = context
-  if (NodeDefs.isEntity(child)) {
-    if (isChildEntityOnOwnPage(cycle, parentEntity, child as ArenaNodeDefEntity)) return []
-    return walkEntityDef(
-      renderer,
-      child as ArenaNodeDefEntity,
-      context,
-      depth + 1,
-      parentEntityNode,
-      undefined,
-      walkOptions
-    )
-  }
-  if (NodeDefs.isHidden(child)) return []
-  const childNode =
-    record && parentEntityNode ? Records.getChildren(parentEntityNode, child.uuid)(record)[0] : undefined
-  if (record && childNode && !isNodeRelevantAndVisible(record, childNode)) return []
-  return renderer.renderAttribute({ nodeDef: child, context, depth, node: childNode })
 }
 
 // ─── Entity Table Walker ─────────────────────────────────────────────────────
 
 const walkEntityAsTable = <T>(
-  renderer: SurveyDocRenderer<T>,
+  walk: Walk<T>,
   entityDef: ArenaNodeDefEntity,
-  context: RenderContext,
-  parentEntityNode?: ArenaRecordNode
-): T[] => {
+  visibleEntityNodes: ArenaRecordNode[]
+): void => {
+  const { renderer, context, output } = walk
   const { lang, record } = context
   const attrDefs = getChildDefsSorted(context, entityDef).filter(
     (def) => NodeDefs.isAttribute(def) && !NodeDefs.isHidden(def)
   )
-
-  const headers = attrDefs.map((attr) => label(attr, lang))
-
-  let rows: string[][] = []
-  if (record && parentEntityNode) {
-    const entityNodes = Records.getChildren(
-      parentEntityNode,
-      entityDef.uuid
-    )(record).filter((node) => isNodeRelevantAndVisible(record, node))
-    if (entityNodes.length > 0) {
-      rows = entityNodes.map((entityNode) =>
-        attrDefs.map((attrDef) => {
-          const attrNode = Records.getChildren(entityNode, attrDef.uuid)(record)[0]
-          return attrNode && isNodeRelevantAndVisible(record, attrNode)
-            ? formatNodeValue(attrDef, context, attrNode)
-            : ''
-        })
-      )
-    }
-  }
-
-  return renderer.renderEntityTable(headers, rows)
+  const headers = attrDefs.map((attrDef) => label(attrDef, lang))
+  const rows = visibleEntityNodes.map((entityNode) =>
+    attrDefs.map((attrDef) => {
+      const attrNode = getFirstChildNode(context, entityNode, attrDef)
+      return record && attrNode && isNodeRelevantAndVisible(record, attrNode)
+        ? formatNodeValue(attrDef, context, attrNode)
+        : ''
+    })
+  )
+  output.push(renderer.renderEntityTable(headers, rows))
 }
 
 // ─── Children Dispatcher ─────────────────────────────────────────────────────
 
 const walkEntityChildren = async <T>(
-  renderer: SurveyDocRenderer<T>,
+  walk: Walk<T>,
   entityDef: ArenaNodeDefEntity,
-  context: RenderContext,
   depth: number,
-  parentEntityNode?: ArenaRecordNode,
-  walkOptions?: WalkOptions<T>
-): Promise<T[]> => {
+  parentEntityNode?: ArenaRecordNode
+): Promise<void> => {
+  const { context, output, documentDefault, includeOwnPageEntities, gridCellOwnPageEntities } = walk
   const { cycle } = context
-  const childDefs = getChildDefsSorted(context, entityDef)
-  const ownPageEntities: OwnPageEntity[] = childDefs
-    .filter((def) => NodeDefs.isEntity(def) && isChildEntityOnOwnPage(cycle, entityDef, def as ArenaNodeDefEntity))
-    .map((def) => ({ entityDef: def as ArenaNodeDefEntity, parentEntityNode, depth: depth + 1 }))
 
-  const inGridCell = !!walkOptions?.gridCellOwnPageEntities
-  // shared with nested grids: all of them are rendered after the outermost grid table
-  const gridCellOwnPageEntities = walkOptions?.gridCellOwnPageEntities ?? []
-
-  const layoutChildren = NodeDefs.getLayoutChildren(cycle)(entityDef)
-  const result =
-    layoutChildren.length > 0
-      ? await walkEntityChildrenGrid(
-          renderer,
-          entityDef,
-          context,
-          depth,
-          gridCellOwnPageEntities,
-          parentEntityNode,
-          walkOptions
-        )
-      : await walkEntityChildrenDefault(renderer, entityDef, context, depth, parentEntityNode, walkOptions)
-
-  if (walkOptions?.includeOwnPageEntities === false) {
-    return result
-  }
-  if (inGridCell) {
-    pushAll(gridCellOwnPageEntities, ownPageEntities)
-    return result
+  const layoutChildren = NodeDefs.getLayoutChildren(cycle)(entityDef) as ArenaNodeDefEntityChildPosition[]
+  let ownPageEntities: OwnPageEntity[] = []
+  if (layoutChildren.length > 0) {
+    ownPageEntities = await walkEntityChildrenGrid(walk, entityDef, layoutChildren, depth, parentEntityNode)
+  } else {
+    await walkEntityChildrenDefault(walk, entityDef, depth, parentEntityNode)
   }
 
-  const documentDefault = walkOptions?.documentDefault ?? DEFAULT_PRINT_ORIENTATION
-  if (walkOptions?.sectionBuilder) {
-    walkOptions.sectionBuilder.push(result)
-  }
-  const walkOwnPageEntity = ({
-    entityDef: childEntityDef,
-    parentEntityNode: childNode,
-    depth: childDepth,
-  }: OwnPageEntity) => walkEntityDef(renderer, childEntityDef, context, childDepth, childNode, true, walkOptions)
-  for (const ownPageEntity of [...gridCellOwnPageEntities, ...ownPageEntities]) {
-    const childOrientation = resolvePrintOrientation(ownPageEntity.entityDef, documentDefault)
-    walkOptions?.sectionBuilder?.ensureOrientation(childOrientation)
-    // sequential: each entity is added to the shared section builder, so their order must be preserved
-    const childElements = await walkOwnPageEntity(ownPageEntity) // NOSONAR
-    if (walkOptions?.sectionBuilder) {
-      walkOptions.sectionBuilder.push(childElements)
-    } else {
-      pushAll(result, childElements)
+  if (!includeOwnPageEntities) return
+
+  for (const childDef of getChildDefsSorted(context, entityDef)) {
+    if (NodeDefs.isEntity(childDef) && isChildEntityOnOwnPage(cycle, entityDef, childDef as ArenaNodeDefEntity)) {
+      ownPageEntities.push({ entityDef: childDef as ArenaNodeDefEntity, parentEntityNode, depth: depth + 1 })
     }
   }
-  if (walkOptions?.sectionBuilder) {
-    return []
+  if (gridCellOwnPageEntities) {
+    gridCellOwnPageEntities.push(...ownPageEntities)
+    return
   }
-  return result
-}
-
-// ─── Multiple Instance Walker ─────────────────────────────────────────────────
-
-const walkEntityNodes = async <T>(
-  renderer: SurveyDocRenderer<T>,
-  entityNodes: ArenaRecordNode[],
-  entityDef: ArenaNodeDefEntity,
-  context: RenderContext,
-  depth: number,
-  walkOptions?: WalkOptions<T>
-): Promise<T[]> => {
-  const { record } = context
-  const visibleNodes = record ? entityNodes.filter((node) => isNodeRelevantAndVisible(record, node)) : entityNodes
-  const walkEntityNodeChildren = (entityNode: ArenaRecordNode) =>
-    walkEntityChildren(renderer, entityDef, context, depth + 1, entityNode, walkOptions)
-  const result: T[] = []
-  for (let index = 0; index < visibleNodes.length; index++) {
-    const entityNode = visibleNodes[index]
-    if (visibleNodes.length > 1) {
-      appendElements(
-        result,
-        renderer.renderEntityInstanceHeading(`${label(entityDef, context.lang)} #${index + 1}`, depth),
-        walkOptions
-      )
-    }
-    // sequential: entity instances can push elements to the shared section builder, so their order must be preserved
-    const entityElements = await walkEntityNodeChildren(entityNode) // NOSONAR
-    pushAll(result, entityElements)
+  for (const ownPageEntity of ownPageEntities) {
+    output.ensureOrientation(resolvePrintOrientation(ownPageEntity.entityDef, documentDefault))
+    // sequential: the entities write to the same output, so their order must be preserved
+    await walkEntityDef(walk, ownPageEntity.entityDef, ownPageEntity.depth, ownPageEntity.parentEntityNode, true) // NOSONAR
   }
-  return result
 }
 
 // ─── Main Entity Def Walker ───────────────────────────────────────────────────
 
-const walkEntityDef = async <T>(
-  renderer: SurveyDocRenderer<T>,
+const walkEntityNodes = async <T>(
+  walk: Walk<T>,
   entityDef: ArenaNodeDefEntity,
-  context: RenderContext,
+  visibleEntityNodes: ArenaRecordNode[],
+  depth: number
+): Promise<void> => {
+  const { renderer, context, output } = walk
+  for (const [index, entityNode] of visibleEntityNodes.entries()) {
+    if (visibleEntityNodes.length > 1) {
+      const heading = `${label(entityDef, context.lang)} #${index + 1}`
+      output.push(renderer.renderEntityInstanceHeading(heading, depth))
+    }
+    // sequential: the entity instances write to the same output, so their order must be preserved
+    await walkEntityChildren(walk, entityDef, depth + 1, entityNode) // NOSONAR
+  }
+}
+
+const walkEntityDef = async <T>(
+  walk: Walk<T>,
+  entityDef: ArenaNodeDefEntity,
   depth: number,
   parentEntityNode?: ArenaRecordNode,
-  hasOwnPage?: boolean,
-  walkOptions?: WalkOptions<T>
-): Promise<T[]> => {
-  const { record } = context
-  const isRoot = NodeDefs.isRoot(entityDef)
+  hasOwnPage = false
+): Promise<void> => {
+  const { renderer, context, output, gridCellOwnPageEntities } = walk
+  const { record, lang, cycle } = context
   const isMultiple = NodeDefs.isMultiple(entityDef)
-  const isTableLayout = getIsTableLayout(entityDef, context.cycle)
 
-  const entityNodes: ArenaRecordNode[] =
-    record && parentEntityNode ? Records.getChildren(parentEntityNode, entityDef.uuid)(record) : []
+  const entityNodes = record && parentEntityNode ? Records.getChildren(parentEntityNode, entityDef.uuid)(record) : []
+  const visibleEntityNodes = record ? entityNodes.filter((node) => isNodeRelevantAndVisible(record, node)) : []
 
-  if (!isRoot && record && entityNodes.length > 0 && !isMultiple && !isNodeRelevantAndVisible(record, entityNodes[0])) {
-    return []
-  }
+  if (!isMultiple && entityNodes.length > 0 && visibleEntityNodes[0] !== entityNodes[0]) return
 
-  const result: T[] = []
+  // no page breaks inside table cells, nor at the beginning of a section (it already starts a new page)
+  const pageBreak = !gridCellOwnPageEntities && output.elements.length > 0 && (hasOwnPage || (isMultiple && depth <= 2))
+  output.push(renderer.renderEntityHeading(label(entityDef, lang), depth, pageBreak))
 
-  if (!isRoot) {
-    const startsSection = walkOptions?.sectionBuilder?.isCurrentSectionEmpty() ?? false
-    // no page breaks inside table cells
-    const inGridCell = !!walkOptions?.gridCellOwnPageEntities
-    const pageBreak = !inGridCell && !startsSection && ((isMultiple && depth <= 2) || !!hasOwnPage)
-    appendElements(result, renderer.renderEntityHeading(label(entityDef, context.lang), depth, pageBreak), walkOptions)
-  }
-
-  if (isMultiple && isTableLayout) {
-    appendElements(result, walkEntityAsTable(renderer, entityDef, context, parentEntityNode), walkOptions)
-  } else if (isMultiple) {
-    if (entityNodes.length > 0) {
-      pushAll(result, await walkEntityNodes(renderer, entityNodes, entityDef, context, depth, walkOptions))
-    } else {
-      // no instances: the definitions are rendered without values
-      pushAll(result, await walkEntityChildren(renderer, entityDef, context, depth, undefined, walkOptions))
-    }
+  if (isMultiple && getIsTableLayout(entityDef, cycle)) {
+    walkEntityAsTable(walk, entityDef, visibleEntityNodes)
+  } else if (isMultiple && entityNodes.length > 0) {
+    await walkEntityNodes(walk, entityDef, visibleEntityNodes, depth)
   } else {
-    pushAll(result, await walkEntityChildren(renderer, entityDef, context, depth, entityNodes[0], walkOptions))
+    // without instances, the definitions are rendered without values
+    await walkEntityChildren(walk, entityDef, depth, entityNodes[0])
   }
-
-  return result
 }
 
 // ─── Top-level Entry Point ────────────────────────────────────────────────────
@@ -543,38 +408,25 @@ export const walkSurvey = async <T>(
     cache: new Map(),
   }
   const documentDefault = options.orientation ?? DEFAULT_PRINT_ORIENTATION
-  const exportScope = options.exportScope ?? 'full'
-
   const surveyName = Surveys.getName(survey)
 
-  if (exportScope === 'currentPage') {
+  if (options.exportScope === 'currentPage') {
     const { entityDef, entityNode } = resolveCurrentPageEntity(options, context)
-    const orientation = resolvePrintOrientation(entityDef, documentDefault)
-    const entityLabel = label(entityDef, lang)
-    const elements: T[] = [
-      ...renderer.renderTitle(entityLabel, false),
-      ...(await walkEntityChildren(renderer, entityDef, context, 0, entityNode, {
-        includeOwnPageEntities: false,
-        documentDefault,
-        orientation,
-      })),
-    ]
-    return { sections: [{ orientation, elements }], surveyName }
+    const output = new SectionBuilder<T>(resolvePrintOrientation(entityDef, documentDefault))
+    output.push(renderer.renderTitle(label(entityDef, lang), false))
+    const walk: Walk<T> = { renderer, context, documentDefault, includeOwnPageEntities: false, output }
+    await walkEntityChildren(walk, entityDef, 0, entityNode)
+    return { sections: output.finish(), surveyName }
   }
 
-  const surveyLabel = Surveys.getLabel(lang)(survey)
   const surveyDescription = Surveys.getDescription(lang)(survey)
   const rootDef = Surveys.getNodeDefRoot({ survey })
-  const rootEntityNode = record ? Records.getRoot(record) : undefined
-  const rootOrientation = resolvePrintOrientation(rootDef, documentDefault)
-  const sectionBuilder = new SectionBuilder<T>(rootOrientation)
-  const walkOptions: WalkOptions<T> = { sectionBuilder, documentDefault }
-
-  sectionBuilder.push(renderer.renderTitle(surveyLabel ?? surveyName, !!surveyDescription))
+  const output = new SectionBuilder<T>(resolvePrintOrientation(rootDef, documentDefault))
+  output.push(renderer.renderTitle(Surveys.getLabel(lang)(survey) ?? surveyName, !!surveyDescription))
   if (surveyDescription) {
-    sectionBuilder.push(renderer.renderSubtitle(surveyDescription))
+    output.push(renderer.renderSubtitle(surveyDescription))
   }
-  sectionBuilder.push(await walkEntityChildren(renderer, rootDef, context, 0, rootEntityNode, walkOptions))
-
-  return { sections: sectionBuilder.finish(), surveyName }
+  const walk: Walk<T> = { renderer, context, documentDefault, includeOwnPageEntities: true, output }
+  await walkEntityChildren(walk, rootDef, 0, record ? Records.getRoot(record) : undefined)
+  return { sections: output.finish(), surveyName }
 }
