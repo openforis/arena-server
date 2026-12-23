@@ -1,4 +1,4 @@
-import { JobStatus } from '@openforis/arena-core'
+import { JobStatus, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, SqlUpdateBuilder, TableJob } from '../../db'
 import { JobRow, transformCallback } from './utils'
@@ -10,7 +10,7 @@ import { JobRow, transformCallback } from './utils'
  * @param client - Database client
  */
 export const updateStatus = (
-  params: { uuid: string; status: JobStatus; props?: Record<string, unknown> },
+  params: { uuid: ArenaUuid; status: JobStatus; props?: Record<string, unknown> },
   client: BaseProtocol = DB
 ): Promise<JobRow> => {
   const { uuid, status, props } = params

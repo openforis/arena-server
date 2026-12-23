@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken'
 
 import { ProcessEnv } from '../../processEnv'
 import { ExternalLoginFlowChecks } from './oidcAdapter'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 export enum ExternalLoginMode {
   login = 'login',
@@ -21,9 +22,9 @@ export interface ExternalLoginFlow extends ExternalLoginFlowChecks {
   // relative app path to go back to (link and test modes)
   returnTo?: string
   // invitation mode: reset password (invitation) uuid
-  invitationUuid?: string
+  invitationUuid?: ArenaUuid
   // link and test modes: user who started the flow
-  userUuid?: string
+  userUuid?: ArenaUuid
   // invitation mode: name typed on the accept invitation page
   name?: string
   // login started by Arena Mobile: PKCE challenge (S256) of the code exchanged by the app for the session tokens
@@ -34,7 +35,7 @@ export interface ExternalLoginFlow extends ExternalLoginFlowChecks {
  * Login completed at the provider but waiting for the Arena 2FA code.
  */
 export interface PendingTwoFactorLogin {
-  userUuid: string
+  userUuid: ArenaUuid
   providerId: string
 }
 
@@ -42,7 +43,7 @@ export interface PendingTwoFactorLogin {
  * Login completed at the provider, to be exchanged by Arena Mobile for the session tokens (with the PKCE verifier).
  */
 export interface MobileLoginCode {
-  userUuid: string
+  userUuid: ArenaUuid
   providerId: string
   codeChallenge: string
 }
@@ -51,7 +52,7 @@ export interface MobileLoginCode {
  * Short-lived ticket proving that a logged-in user started a link or test flow.
  */
 export interface ExternalLoginTicket {
-  userUuid: string
+  userUuid: ArenaUuid
   providerId: string
   mode: ExternalLoginMode.link | ExternalLoginMode.test
 }

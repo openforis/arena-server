@@ -1,5 +1,6 @@
 import { BaseProtocol, DB, DBs, SqlInsertBuilder, TableUser2FADevice } from '../../db'
 import { User2FADevice } from '../../model'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Inserts a new 2FA device for a user.
@@ -8,7 +9,7 @@ import { User2FADevice } from '../../model'
  * @param client - Database client
  */
 export const insert = (
-  options: Omit<User2FADevice, 'uuid' | 'dateCreated' | 'dateModified'> & { uuid?: string },
+  options: Omit<User2FADevice, 'uuid' | 'dateCreated' | 'dateModified'> & { uuid?: ArenaUuid },
   client: BaseProtocol = DB
 ): Promise<User2FADevice> => {
   const { uuid, userUuid, deviceName, secret, enabled, backupCodes } = options

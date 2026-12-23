@@ -1,4 +1,4 @@
-import { ArenaMessage } from '@openforis/arena-core'
+import { ArenaMessage, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, SqlUpdateBuilder } from '../../db'
 import { TableMessage } from '../../db/table/schemaPublic/message'
@@ -12,7 +12,7 @@ import { transformCallback } from './utils'
  * @param client - Database client.
  */
 export const update = (
-  uuid: string,
+  uuid: ArenaUuid,
   message: Partial<Omit<ArenaMessage, 'uuid' | 'createdByUserUuid' | 'dateCreated' | 'dateModified'>>,
   client: BaseProtocol = DB
 ): Promise<ArenaMessage> => {

@@ -1,8 +1,8 @@
-import { JobStatus } from '@openforis/arena-core'
+import { JobStatus, ArenaUuid } from '@openforis/arena-core'
 
 export interface JobRow {
-  uuid: string
-  userUuid: string
+  uuid: ArenaUuid
+  userUuid: ArenaUuid
   surveyId: number | null
   type: string
   status: JobStatus

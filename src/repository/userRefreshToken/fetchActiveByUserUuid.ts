@@ -1,4 +1,4 @@
-import { ArenaUserAuthRefreshToken } from '@openforis/arena-core'
+import { ArenaUserAuthRefreshToken, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, DBs, TableUserRefreshToken } from '../../db'
 
@@ -6,7 +6,7 @@ import { BaseProtocol, DB, DBs, TableUserRefreshToken } from '../../db'
  * Fetches the valid (not revoked nor expired) refresh tokens of a user, the most recently created first.
  */
 export const fetchActiveByUserUuid = (
-  userUuid: string,
+  userUuid: ArenaUuid,
   client: BaseProtocol = DB
 ): Promise<ArenaUserAuthRefreshToken[]> => {
   const table = new TableUserRefreshToken()

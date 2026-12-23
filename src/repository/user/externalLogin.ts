@@ -1,9 +1,9 @@
-import { UserStatus } from '@openforis/arena-core'
+import { UserStatus, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB } from '../../db'
 
 export interface UserForExternalLogin {
-  uuid: string
+  uuid: ArenaUuid
   name: string | null
   email: string
   status: UserStatus
@@ -56,7 +56,7 @@ export const findByNormalizedEmail = (email: string, client: BaseProtocol = DB):
   )
 
 export const getForExternalLogin = (
-  userUuid: string,
+  userUuid: ArenaUuid,
   client: BaseProtocol = DB
 ): Promise<UserForExternalLogin | null> =>
   client.oneOrNone(`SELECT ${userSelectFields} FROM "user" WHERE uuid = $1`, [userUuid], transformUser)
@@ -65,7 +65,7 @@ export const getForExternalLogin = (
  * Returns the uuid of the invited user of a valid (not expired) reset password / invitation request.
  */
 export const getInvitedUserUuidByResetPasswordUuid = (
-  resetPasswordUuid: string,
+  resetPasswordUuid: ArenaUuid,
   client: BaseProtocol = DB
 ): Promise<string | null> =>
   client.oneOrNone(
@@ -84,7 +84,7 @@ export const getInvitedUserUuidByResetPasswordUuid = (
  * The name is kept if already set, otherwise the given one is used.
  */
 export const acceptInvitationExternal = (
-  params: { userUuid: string; name?: string },
+  params: { userUuid: ArenaUuid; name?: string },
   client: BaseProtocol = DB
 ): Promise<void> =>
   client.tx(async (tx) => {

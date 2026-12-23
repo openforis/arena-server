@@ -1,8 +1,8 @@
-import { Objects, ArenaUserGroup } from '@openforis/arena-core'
+import { Objects, ArenaUserGroup, ArenaUuid } from '@openforis/arena-core'
 import { BaseProtocol, DB, SqlJoinBuilder, SqlSelectBuilder, TableUserGroup, TableUserGroupUser } from '../../db'
 
 export const getManyByUser = (
-  options: { userUuid: string; surveyUuid?: string },
+  options: { userUuid: ArenaUuid; surveyUuid?: ArenaUuid },
   client: BaseProtocol = DB
 ): Promise<ArenaUserGroup[]> => {
   const { userUuid, surveyUuid } = options

@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, TableUser2FADevice } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Records `timeStep` as the device's last used TOTP time step, only if it is newer than the stored one.
@@ -9,7 +10,7 @@ import { BaseProtocol, DB, TableUser2FADevice } from '../../db'
  * @returns True if the time step was recorded (the code was not used before)
  */
 export const markTimeStepUsed = async (
-  params: { uuid: string; timeStep: number },
+  params: { uuid: ArenaUuid; timeStep: number },
   client: BaseProtocol = DB
 ): Promise<boolean> => {
   const { uuid, timeStep } = params
@@ -35,7 +36,7 @@ export const markTimeStepUsed = async (
  * @returns True if the backup codes were replaced
  */
 export const replaceBackupCodes = async (
-  params: { uuid: string; expectedBackupCodes: string[]; backupCodes: string[] },
+  params: { uuid: ArenaUuid; expectedBackupCodes: string[]; backupCodes: string[] },
   client: BaseProtocol = DB
 ): Promise<boolean> => {
   const { uuid, expectedBackupCodes, backupCodes } = params

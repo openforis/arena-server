@@ -1,5 +1,6 @@
 import { BaseProtocol, DB, DBs, SqlSelectBuilder, TableUser2FADevice } from '../../db'
 import { User2FADevice } from '../../model'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Gets all 2FA devices for a user.
@@ -7,7 +8,7 @@ import { User2FADevice } from '../../model'
  * @param userUuid - The user UUID
  * @param client - Database client
  */
-export const getByUserUuid = (userUuid: string, client: BaseProtocol = DB): Promise<User2FADevice[]> => {
+export const getByUserUuid = (userUuid: ArenaUuid, client: BaseProtocol = DB): Promise<User2FADevice[]> => {
   const table = new TableUser2FADevice()
 
   const sql = new SqlSelectBuilder()
@@ -25,7 +26,7 @@ export const getByUserUuid = (userUuid: string, client: BaseProtocol = DB): Prom
  * @param userUuid - The user UUID
  * @param client - Database client
  */
-export const getEnabledByUserUuid = (userUuid: string, client: BaseProtocol = DB): Promise<User2FADevice[]> => {
+export const getEnabledByUserUuid = (userUuid: ArenaUuid, client: BaseProtocol = DB): Promise<User2FADevice[]> => {
   const table = new TableUser2FADevice()
 
   const sql = new SqlSelectBuilder()

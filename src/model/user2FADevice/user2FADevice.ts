@@ -1,6 +1,7 @@
+import type { ArenaUuid } from '@openforis/arena-core'
 export type User2FADevice = {
-  uuid: string
-  userUuid: string
+  uuid: ArenaUuid
+  userUuid: ArenaUuid
   deviceName: string
   secret: string
   enabled: boolean

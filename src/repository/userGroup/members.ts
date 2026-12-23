@@ -1,4 +1,4 @@
-import { Objects } from '@openforis/arena-core'
+import { Objects, ArenaUuid } from '@openforis/arena-core'
 import {
   BaseProtocol,
   DB,
@@ -11,13 +11,13 @@ import {
 } from '../../db'
 
 export interface UserGroupMember {
-  uuid: string
+  uuid: ArenaUuid
   name: string
   email: string
 }
 
 export const addMember = (
-  params: { groupUuid: string; userUuid: string },
+  params: { groupUuid: ArenaUuid; userUuid: ArenaUuid },
   client: BaseProtocol = DB
 ): Promise<null> => {
   const { groupUuid, userUuid } = params
@@ -31,7 +31,7 @@ export const addMember = (
 }
 
 export const removeMember = (
-  params: { groupUuid: string; userUuid: string },
+  params: { groupUuid: ArenaUuid; userUuid: ArenaUuid },
   client: BaseProtocol = DB
 ): Promise<null> => {
   const { groupUuid, userUuid } = params
@@ -44,7 +44,7 @@ export const removeMember = (
   return client.none(sql, values)
 }
 
-export const getMembers = (params: { groupUuid: string }, client: BaseProtocol = DB): Promise<UserGroupMember[]> => {
+export const getMembers = (params: { groupUuid: ArenaUuid }, client: BaseProtocol = DB): Promise<UserGroupMember[]> => {
   const { groupUuid } = params
   const tableUser = new TableUser()
   const tableUserGroupUser = new TableUserGroupUser()

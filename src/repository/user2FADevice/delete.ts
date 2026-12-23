@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, SqlDeleteBuilder, TableUser2FADevice } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 const deleteWhereCondition = (values: Record<string, any>, client: BaseProtocol = DB): Promise<number> => {
   const table = new TableUser2FADevice()
@@ -19,8 +20,8 @@ export const deleteByDeviceUuid = async (
     deviceUuid,
     userUuid,
   }: {
-    deviceUuid: string
-    userUuid: string
+    deviceUuid: ArenaUuid
+    userUuid: ArenaUuid
   },
   client: BaseProtocol = DB
 ): Promise<number> => {
@@ -35,7 +36,7 @@ export const deleteByDeviceUuid = async (
  * @param userUuid - The user UUID
  * @param client - Database client
  */
-export const deleteByUserUuid = async (userUuid: string, client: BaseProtocol = DB): Promise<void> => {
+export const deleteByUserUuid = async (userUuid: ArenaUuid, client: BaseProtocol = DB): Promise<void> => {
   const table = new TableUser2FADevice()
   const values = { [table.userUuid.columnName]: userUuid }
   await deleteWhereCondition(values, client)

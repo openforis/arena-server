@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, TableUserAppUsage } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 export enum UserAppUsageType {
   // sign-in (password, temporary token or external provider)
@@ -10,7 +11,7 @@ export enum UserAppUsageType {
 }
 
 export type UserAppUsageRecordParams = {
-  userUuid: string
+  userUuid: ArenaUuid
   type: UserAppUsageType
   appId: string
   appVersion: string

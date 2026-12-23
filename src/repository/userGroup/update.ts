@@ -1,4 +1,4 @@
-import { ArenaUserGroup } from '@openforis/arena-core'
+import { ArenaUserGroup, ArenaUuid } from '@openforis/arena-core'
 import { BaseProtocol, DB, DBs, TableUserGroup } from '../../db'
 import { SqlUpdateBuilder } from '../../db/sql'
 
@@ -6,7 +6,7 @@ const dateModifiedNow = "(now() AT TIME ZONE 'UTC')"
 
 // Full props replace.
 export const update = (
-  params: { uuid: string; props: ArenaUserGroup['props'] },
+  params: { uuid: ArenaUuid; props: ArenaUserGroup['props'] },
   client: BaseProtocol = DB
 ): Promise<ArenaUserGroup> => {
   const { uuid, props } = params
@@ -25,7 +25,7 @@ export const update = (
 
 // Partial props merge.
 export const updateProps = (
-  params: { uuid: string; props: Partial<ArenaUserGroup['props']> },
+  params: { uuid: ArenaUuid; props: Partial<ArenaUserGroup['props']> },
   client: BaseProtocol = DB
 ): Promise<ArenaUserGroup> => {
   const { uuid, props } = params
@@ -44,7 +44,7 @@ export const updateProps = (
 
 // Removes a (deleted) group from the readable groups of the other groups of the survey.
 export const removeReadableGroupUuid = (
-  params: { surveyUuid: string; groupUuid: string },
+  params: { surveyUuid: ArenaUuid; groupUuid: ArenaUuid },
   client: BaseProtocol = DB
 ): Promise<null> => {
   const { surveyUuid, groupUuid } = params

@@ -1,11 +1,12 @@
 import { BaseProtocol, DB, DBs, SqlUpdateBuilder, TableUser2FADevice } from '../../db'
 import { User2FADevice } from '../../model'
+import type { ArenaUuid } from '@openforis/arena-core'
 
-type User2FADeviceUpdate = Partial<User2FADevice> & { uuid: string }
+type User2FADeviceUpdate = Partial<User2FADevice> & { uuid: ArenaUuid }
 
 const buildUpdateQuery = (
   options: User2FADeviceUpdate,
-  userUuid?: string
+  userUuid?: ArenaUuid
 ): { sql: string; values: Record<string, any> } => {
   const { uuid, deviceName, secret, enabled, backupCodes } = options
 
@@ -60,7 +61,7 @@ export const update = (options: User2FADeviceUpdate, client: BaseProtocol = DB):
  * @returns The updated device, or null if the user has no device with the specified uuid.
  */
 export const updateUserDevice = (
-  options: User2FADeviceUpdate & { userUuid: string },
+  options: User2FADeviceUpdate & { userUuid: ArenaUuid },
   client: BaseProtocol = DB
 ): Promise<User2FADevice | null> => {
   const { userUuid, ...deviceUpdate } = options

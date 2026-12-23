@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, TableRecordSocketAssociation } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Associates a socket with a record, cluster-wide, so a later mutation on any dyno can notify every socket
@@ -8,7 +9,7 @@ import { BaseProtocol, DB, TableRecordSocketAssociation } from '../../db'
  * @param client - Database client
  */
 export const assocSocket = async (
-  params: { recordUuid: string; socketId: string },
+  params: { recordUuid: ArenaUuid; socketId: string },
   client: BaseProtocol = DB
 ): Promise<void> => {
   const { recordUuid, socketId } = params

@@ -1,4 +1,5 @@
 import { BaseProtocol, DB, SqlUpdateBuilder, TableUserRefreshToken } from '../../db'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Revokes all refresh tokens for a user.
@@ -6,7 +7,7 @@ import { BaseProtocol, DB, SqlUpdateBuilder, TableUserRefreshToken } from '../..
  * @param options - Search options, containing the user UUID
  * @param client - Database client
  */
-export const revokeAll = async (options: { userUuid: string }, client: BaseProtocol = DB): Promise<void> => {
+export const revokeAll = async (options: { userUuid: ArenaUuid }, client: BaseProtocol = DB): Promise<void> => {
   const { userUuid } = options
 
   const table = new TableUserRefreshToken()

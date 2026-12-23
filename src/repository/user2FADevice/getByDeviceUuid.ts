@@ -1,5 +1,6 @@
 import { BaseProtocol, DB, DBs, SqlSelectBuilder, TableUser2FADevice } from '../../db'
 import { User2FADevice } from '../../model'
+import type { ArenaUuid } from '@openforis/arena-core'
 
 /**
  * Gets a 2FA device by its UUID.
@@ -10,8 +11,8 @@ import { User2FADevice } from '../../model'
  */
 export const getByDeviceUuid = (
   options: {
-    deviceUuid: string
-    userUuid: string
+    deviceUuid: ArenaUuid
+    userUuid: ArenaUuid
   },
   client: BaseProtocol = DB
 ): Promise<User2FADevice | null> => {

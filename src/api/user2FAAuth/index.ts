@@ -1,6 +1,6 @@
 import { Express, NextFunction, Request, Response } from 'express'
 
-import { ServiceRegistry, ArenaUser } from '@openforis/arena-core'
+import { ServiceRegistry, ArenaUser, ArenaUuid } from '@openforis/arena-core'
 
 import { ProcessEnv } from '../../processEnv'
 import type { ExpressInitializer } from '../../server/expressInitializer'
@@ -12,7 +12,7 @@ import { ApiEndpoint } from '../endpoint'
 const getUser2FAService = (): User2FAService =>
   ServiceRegistry.getInstance().getService(ServerServiceType.user2FA) as User2FAService
 
-const checkDeviceUuid = (deviceUuid: string | undefined, res: Response): boolean => {
+const checkDeviceUuid = (deviceUuid: ArenaUuid | undefined, res: Response): boolean => {
   if (!deviceUuid) {
     res.status(400).json({ message: 'Device UUID is required' })
     return false
@@ -24,7 +24,7 @@ const checkDeviceUuid = (deviceUuid: string | undefined, res: Response): boolean
  * When the user has enabled devices, removing them requires a valid 2FA code (TOTP or backup code).
  * Sends the error response and returns false if the code is missing or not valid.
  */
-const checkTwoFactorToken = async (req: Request, res: Response, userUuid: string): Promise<boolean> => {
+const checkTwoFactorToken = async (req: Request, res: Response, userUuid: ArenaUuid): Promise<boolean> => {
   const service = getUser2FAService()
   const enabledDevices = await service.getEnabledDevices({ userUuid })
   if (enabledDevices.length === 0) return true

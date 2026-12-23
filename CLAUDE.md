@@ -128,6 +128,8 @@ docker container restart arena-db
 
 **Database Schemas**: Multi-schema architecture (`public` and `survey`) with separate migration paths
 
+**UUIDs**: Use `ArenaUuid` (from `@openforis/arena-core`, an alias of `string`) for every field, parameter, return value, map key or collection item holding a UUID (`uuid`, `userUuid`, `surveyUuid`, `Map<ArenaUuid, ...>`, `ArenaUuid[]`, ...)
+
 **TypeScript Strictness**: Full strict mode enabled - all type issues must be resolved
 
 **TypeScript version**: TypeScript 7 (native) is used for `tsc`, installed as the `@typescript/native` alias; the `typescript` package is an alias of `@typescript/typescript6` because ts-node, ts-jest and typescript-eslint still need the TypeScript 6 JavaScript API

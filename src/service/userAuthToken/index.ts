@@ -11,6 +11,7 @@ import {
   ArenaUserAuthTokenService,
   ArenaUserTokenPayload,
   UUIDs,
+  ArenaUuid,
 } from '@openforis/arena-core'
 
 import { BaseProtocol, DB } from '../../db'
@@ -47,13 +48,13 @@ const signToken = (payload: ArenaUserTokenPayload, expiresInSeconds: number): st
  */
 export const isAccessTokenPayload = (payload: object): boolean => !('uuid' in payload) && !('fileName' in payload)
 
-const createUserAuthTokenPayload = ({ userUuid }: { userUuid: string }): ArenaUserAuthTokenPayload => ({ userUuid })
+const createUserAuthTokenPayload = ({ userUuid }: { userUuid: ArenaUuid }): ArenaUserAuthTokenPayload => ({ userUuid })
 
 const createDownloadAuthTokenPayload = ({
   userUuid,
   fileName,
 }: {
-  userUuid: string
+  userUuid: ArenaUuid
   fileName: string
 }): ArenaDownloadAuthTokenPayload => ({
   userUuid,
@@ -77,7 +78,7 @@ const createAuthTokenFromPayload = (payload: ArenaUserTokenPayload, expiresMs: n
 const createUserAuthToken = ({
   userUuid,
 }: {
-  userUuid: string
+  userUuid: ArenaUuid
 }): { token: string; dateCreated: Date; expiresAt: Date } => {
   const payload: ArenaUserAuthTokenPayload = createUserAuthTokenPayload({ userUuid })
   return createAuthTokenFromPayload(payload, jwtExpiresMs)
@@ -87,7 +88,7 @@ const getRefreshTokenExpireMs = (props: ArenaUserAuthRefreshTokenProps): number 
   props?.appInfo?.appId === arenaMobileAppId ? jwtRefreshTokenMobileExpireMs : jwtRefreshTokenExpireMs
 
 const createAndStoreRefreshToken = (
-  { userUuid, props }: { userUuid: string; props: ArenaUserAuthRefreshTokenProps },
+  { userUuid, props }: { userUuid: ArenaUuid; props: ArenaUserAuthRefreshTokenProps },
   client: pgPromise.IBaseProtocol<any> = DB
 ): Promise<ArenaUserAuthRefreshToken> => {
   const uuid = UUIDs.v4()
@@ -133,7 +134,7 @@ const verifyAndFetchRefreshTokenRecord = async ({
 
 export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
   async createUserAuthTokens(
-    options: { userUuid: string; props: ArenaUserAuthRefreshTokenProps },
+    options: { userUuid: ArenaUuid; props: ArenaUserAuthRefreshTokenProps },
     dbClient?: any
   ): Promise<{ authToken: ArenaAuthToken; refreshToken: ArenaUserAuthRefreshToken }> {
     const { userUuid, props } = options
@@ -148,18 +149,18 @@ export const UserAuthTokenServiceServer: ArenaUserAuthTokenService = {
     })
     return { authToken, refreshToken }
   },
-  createDownloadAuthToken({ userUuid, fileName }: { userUuid: string; fileName: string }): ArenaAuthToken {
+  createDownloadAuthToken({ userUuid, fileName }: { userUuid: ArenaUuid; fileName: string }): ArenaAuthToken {
     const payload = createDownloadAuthTokenPayload({ userUuid, fileName })
     return createAuthTokenFromPayload(payload, jwtDownloadTokenExpireMs)
   },
-  async getByUuid(tokenUuid: string): Promise<ArenaUserAuthRefreshToken | null> {
+  async getByUuid(tokenUuid: ArenaUuid): Promise<ArenaUserAuthRefreshToken | null> {
     return UserRefreshTokenRepository.getByUuid(tokenUuid)
   },
-  async revoke(options: { tokenUuid: string }, dbClient: BaseProtocol = DB): Promise<void> {
+  async revoke(options: { tokenUuid: ArenaUuid }, dbClient: BaseProtocol = DB): Promise<void> {
     const { tokenUuid } = options
     return UserRefreshTokenRepository.revoke(tokenUuid, dbClient)
   },
-  async revokeAll(options: { userUuid: string }, dbClient: BaseProtocol = DB): Promise<void> {
+  async revokeAll(options: { userUuid: ArenaUuid }, dbClient: BaseProtocol = DB): Promise<void> {
     const { userUuid } = options
     return UserRefreshTokenRepository.revokeAll({ userUuid }, dbClient)
   },

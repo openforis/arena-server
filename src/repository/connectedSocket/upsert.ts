@@ -1,4 +1,4 @@
-import { ArenaAppInfo } from '@openforis/arena-core'
+import { ArenaAppInfo, ArenaUuid } from '@openforis/arena-core'
 
 import { BaseProtocol, DB, TableConnectedSocket } from '../../db'
 
@@ -9,7 +9,7 @@ import { BaseProtocol, DB, TableConnectedSocket } from '../../db'
  * @param client - Database client
  */
 export const upsert = async (
-  params: { socketId: string; userUuid: string; appInfo?: ArenaAppInfo | null },
+  params: { socketId: string; userUuid: ArenaUuid; appInfo?: ArenaAppInfo | null },
   client: BaseProtocol = DB
 ): Promise<void> => {
   const { socketId, userUuid, appInfo = null } = params

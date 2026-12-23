@@ -1,8 +1,8 @@
-import { ArenaUserGroup } from '@openforis/arena-core'
+import { ArenaUserGroup, ArenaUuid } from '@openforis/arena-core'
 import { BaseProtocol, DB, DBs, SqlInsertBuilder, TableUserGroup } from '../../db'
 
 export const insert = (
-  params: { surveyUuid: string; item: Partial<ArenaUserGroup> },
+  params: { surveyUuid: ArenaUuid; item: Partial<ArenaUserGroup> },
   client: BaseProtocol = DB
 ): Promise<ArenaUserGroup> => {
   const { surveyUuid, item } = params

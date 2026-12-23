@@ -1,7 +1,15 @@
 import * as crypto from 'node:crypto'
 import { CookieOptions, Express, Request, Response } from 'express'
 
-import { ServiceRegistry, ServiceType, ArenaUser, ArenaUserService, Users, UUIDs } from '@openforis/arena-core'
+import {
+  ServiceRegistry,
+  ServiceType,
+  ArenaUser,
+  ArenaUserService,
+  Users,
+  UUIDs,
+  ArenaUuid,
+} from '@openforis/arena-core'
 
 import { Logger } from '../../log'
 import { AuthProviderWithSecret, ExternalIdentity } from '../../model'
@@ -36,7 +44,7 @@ const testResultCookieName = 'externalLoginTestResult'
 const paths = {
   loginSuccess: '/app/home/',
   login: '/guest/login/',
-  invitation: (invitationUuid: string) => `/guest/resetPassword/${invitationUuid}/`,
+  invitation: (invitationUuid: ArenaUuid) => `/guest/resetPassword/${invitationUuid}/`,
 }
 
 // fixed (never taken from the request), to avoid open redirects; registered by Arena Mobile as its URL scheme
@@ -93,7 +101,7 @@ const getErrorRedirect = (flow: Partial<ExternalLoginFlow> | null, errorKey: str
 const getStartMode = (
   req: Request,
   providerId: string
-): { mode: ExternalLoginMode; userUuid?: string; invitationUuid?: string } | null => {
+): { mode: ExternalLoginMode; userUuid?: ArenaUuid; invitationUuid?: ArenaUuid } | null => {
   const { mode, invitation } = Requests.getParams(req)
   if (mode === ExternalLoginMode.link || mode === ExternalLoginMode.test) {
     // the ticket is in a cookie set in the browser of the user who requested it
@@ -208,7 +216,7 @@ const completeTestFlow = async (
   res.redirect(withQuery(flow.returnTo ?? '/app/home/', { externalLoginTest: flow.providerId }))
 }
 
-const isTwoFactorRequired = async (provider: AuthProviderWithSecret, userUuid: string): Promise<boolean> =>
+const isTwoFactorRequired = async (provider: AuthProviderWithSecret, userUuid: ArenaUuid): Promise<boolean> =>
   provider.requireArena2FA && getUser2FAService().hasEnabledDevices({ userUuid })
 
 const completeLogin = async (
@@ -216,7 +224,7 @@ const completeLogin = async (
   res: Response,
   flow: ExternalLoginFlow,
   provider: AuthProviderWithSecret,
-  userUuid: string
+  userUuid: ArenaUuid
 ): Promise<void> => {
   if (flow.mobileCodeChallenge) {
     // the app gets the session tokens (and is asked for the 2FA code, if required) when exchanging the code
